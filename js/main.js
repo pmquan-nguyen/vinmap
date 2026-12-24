@@ -251,7 +251,7 @@ async function start() {
     set($('speed').firstElementChild, String(Math.round(nav.speed * 3.6)));
     const secs = r.seconds * nav.left / r.length;
     set($('eta').firstElementChild, here ? metres(r.length) : clock(secs));
-    set($('eta').lastElementChild, here ? s.dest.address || '' : metres(nav.left) + ' · ' + t('arriveAt', new Date(Date.now() + secs * 1000).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })));
+    set($('eta').lastElementChild, here ? s.dest.address || '' : metres(nav.left) + ' · ' + new Date(Date.now() + secs * 1000).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
     set($('end'), t(here ? 'done' : 'end')); $('rate').hidden = nav.source !== 'sim' || here; set($('rate'), nav.rate + '×');
     if (!here) for (const at of s.vehicle === 'foot' ? [12] : [30, 150]) {
       const id = step.at + '@' + at;
