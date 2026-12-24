@@ -16,6 +16,8 @@ const TOWER = [
   [/^(Zenpark|The Pavilion)/, 'tower4', 'accentGold'], [/^/, 'tower1', 'accentSlate'],
 ];
 
+const USES = { lab: 1, classroom: 1, library: 1, office: 1, canteen: 1, dormitory: 1, sports: 1, hall: 1, hotel: 1, parking: 1 };
+
 function texture(w, h, paint) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   paint(c.getContext('2d'));
@@ -124,6 +126,22 @@ export function buildBuildings(world) {
     else { flatPolygon(u, b.outer, b.holes, b.height, slot('flatRoof')); parapet(b, b.height, 0.9, wall); }
   }
 
+  // Campus buildings: the roof and a band above the ground floor show what the building is for.
+  function campus(b, own) {
+    const use = slot(b.use === 'parking' ? 'garage' : b.use), wall = slot(own ? 'lm' + b.id + 'w' : 'cream'), foot = Math.min(4.4, b.height * 0.5), u = solid.tile(b.center);
+    for (const s of sides(b.outer)) {
+      if (s.l < 0.1) continue;
+      if (b.height < 7) { panel('house', s, 0, s.l, b.base, b.height, wall); continue; }
+      panel('house', s, 0, s.l, b.base, foot, wall, 1); panel('house', s, 0, s.l, foot, b.height, wall);
+    }
+    for (const h of b.holes) walls(B.house.tile(b.center), h, b.base, b.height, wall, false);
+    if (b.height >= 7) walls(u, grow(b.outer, 0.12), foot - 0.35, foot + 0.45, use, true, true);
+    flatPolygon(u, b.outer, b.holes, b.height, use); parapet(b, b.height, 0.9, wall);
+    // One name sign on each long wall of the building's main piece.
+    const main = own ? own.building === b : !!b.name;
+    if (main && b.height < 60) sides(b.outer).filter(s => s.l > 12).sort((x, y) => y.l - x.l).slice(0, 4).forEach(s => plates.push({ s, text: b.name.replace(/ \(.*/, ''), y: foot + 0.8, h: 2 }));
+  }
+
   function plain(b, i, own) {
     const t = B.house.tile(b.center), u = solid.tile(b.center), key = own ? 'lm' + b.id + 'w' : 'wall' + (i * 7 % DAY.walls.length);
     const wall = slot(key), top = slot(own ? 'lm' + b.id + 'r' : 'flatRoof'), open = b.kind === 'roof', y0 = open ? Math.max(b.base, b.height - 0.6) : b.base;
@@ -158,6 +176,7 @@ export function buildBuildings(world) {
     if (own) custom(b.id, own);
     const area = Math.abs(ringArea(b.outer)), zone = b.campus ? null : b.zone;
     if (own?.kind === 'office_tower' || (b.kind === 'office' && b.height > 60)) office(b, own);
+    else if (b.campus && b.use in USES) campus(b, own);
     else if (b.kind === 'parking' || own?.kind === 'parking_garage') garage(b, own);
     else if (own?.kind === 'mall') mall(b);
     else if (own) plain(b, i, own);

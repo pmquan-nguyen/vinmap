@@ -1,6 +1,6 @@
 // Text labels over the map. The most important ones win where they would overlap.
 import * as THREE from 'three';
-import { nameOf } from './i18n.js';
+import { nameOf, useOf } from './i18n.js';
 
 const P = {
   cafe: 'M5 9h11v5a5 5 0 01-5 5h-1a5 5 0 01-5-5zM16 10h1.5a2.5 2.5 0 010 5H16M8 3v2.5M12 3v2.5', bubble_tea: 'M7 8h10l-1.4 13H8.4zM5.5 8h13M12 8l2-6M10.5 17h.01M13.5 17h.01M12 14h.01',
@@ -24,6 +24,8 @@ export class Labels {
     el.className = 'lb ' + it.type;
     if (it.type === 'place') el.innerHTML = icon(it.data.category);
     const s = document.createElement('span'); s.textContent = short(nameOf(it.data)); el.append(s);
+    const use = useOf(it.data);
+    if (use) { const u = document.createElement('small'); u.className = 'use ' + it.data.use; u.textContent = use; s.append(u); }
     if (it.pick) { el.tabIndex = -1; el.onclick = () => this.onPick(it.data); }
     this.root.append(el); it.w = el.offsetWidth; it.h = el.offsetHeight; it.el = el;
   }

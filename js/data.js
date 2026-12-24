@@ -42,7 +42,7 @@ export async function loadMap(onProgress = () => {}) {
       const outer = ring(poly[0]);
       if (outer.length < 3) continue;
       map.buildings.push({
-        id: p.osm_id || p.id, whole: p.part_of_osm_id || p.osm_id, name: p.name || '', name_en: p.name_en || '', kind: p.building || 'yes', campus: !!p.campus, zone: p.zone || null, home: p.home_type || null,
+        id: p.osm_id || p.id, whole: p.part_of_osm_id || p.osm_id, name: p.name || '', name_en: p.name_en || '', kind: p.building || 'yes', campus: !!p.campus, zone: p.zone || null, home: p.home_type || null, use: p.function || null, use_vi: p.function_label || '', use_en: p.function_label_en || '', rough: p.outline === 'approximate', status: p.status || '',
         outer, holes: poly.slice(1).map(ring).filter(r => r.length > 2),
         height: num(p.height) || (levels ? levels * 3.4 + 1 : TYPICAL_HEIGHT[p.building] || 11),
         base: num(p.min_height) || 0, center: centroid(outer),
@@ -68,7 +68,8 @@ export async function loadMap(onProgress = () => {}) {
     const pieces = p.building_id ? map.buildings.filter(b => b.id === p.building_id || b.whole === p.building_id) : [];
     for (const b of pieces) b.landmark = m;
     m.building = pieces.sort((a, b) => b.height - a.height)[0] || null;
-    if (m.building) Object.assign(m, m.building.center);
+    if (m.building?.campus) m.name = m.name.replace(/^Nhà (?=[A-Z]\b)/, 'Tòa ');
+    if (m.building) { const { center, use, use_vi, use_en, rough } = m.building; Object.assign(m, center, { use, use_vi, use_en, rough }); }
     // A cluster of towers sits at the middle of its buildings and lends them its colours.
     if (p.building_ids) {
       const own = map.buildings.filter(b => p.building_ids.includes(b.id) || p.building_ids.includes(b.whole));

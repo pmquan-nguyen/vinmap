@@ -11,7 +11,7 @@ from pathlib import Path
 
 KEEP = {
     'roads': 'id name highway oneway width motorcycle foot tunnel construction',
-    'buildings': 'id osm_id name name_en building height min_height height_source part_of_osm_id campus zone home_type',
+    'buildings': 'id osm_id name name_en building height min_height height_source part_of_osm_id campus zone home_type function function_label function_label_en outline status',
     'areas': 'id osm_id name name_en kind class access foot on_road campus',
     'places': 'id name name_en category cuisine address opening_hours opening_hours_note phone location_confidence location_note data_confidence inside floor',
     'landmarks': 'id name name_en kind height building_id wall_color roof_color building_ids base_color sand_color sand_osm_id osm_id status',

@@ -2,24 +2,26 @@ const T = {
   en: {
     title: 'Ocean Park food map', search: 'Search food', nearby: 'Food nearby', above: 'Above', walk: 'Walk', drive: 'Drive',
     motorbike: 'Motorbike', foot: 'On foot', gps: 'Use my location', start: 'Start with GPS', sim: 'Try a simulated ride', end: 'End', close: 'Close', back: 'Back',
+    legend: 'VinUni buildings by use', lab: 'Labs', classroom: 'Classrooms', library: 'Library', office: 'Offices', dining: 'Canteen', dormitory: 'Dormitory', sports: 'Sports', hall: 'Hall', hotel: 'Guest rooms',
     all: 'All', cafe: 'Coffee', restaurant: 'Meals', fast_food: 'Fast food', bubble_tea: 'Bubble tea', bakery: 'Bakery', canteen: 'Canteen', convenience: 'Convenience', bar: 'Bar', landmark: 'Landmark', building: 'Building',
     left: 'Turn left', right: 'Turn right', slight_left: 'Keep left', slight_right: 'Keep right', uturn: 'Make a U-turn', arrive: 'Destination', straight: 'Continue',
     onto: 'onto {0}', arrived: 'You have arrived', walkLast: 'Then walk {0} to the door', done: 'Done', min: 'min', remaining: 'to go', kmh: 'km/h', arriveAt: 'Arrive {0}',
     none: 'Nothing matches. Try another word or category.', noPlaces: 'Food places are not loaded yet.', noRoute: 'No road on the map reaches this place from here.',
     gpsDenied: 'This page can’t read your location. Allow location in your browser, or try the simulated ride.', gpsWait: 'Finding your location…', gpsWeak: 'Weak GPS signal, about {0} m off',
-    gpsFar: 'You are {0} from the mapped area, so navigation can’t start here. Try the simulated ride.', moved: 'Start point set here', rerouted: 'New route found', approx: 'Position is approximate', site: 'Building site. No finished towers are drawn here.', unfinished: 'Handover of these towers is not confirmed yet.',
+    gpsFar: 'You are {0} from the mapped area, so navigation can’t start here. Try the simulated ride.', moved: 'Start point set here', rerouted: 'New route found', approx: 'Position is approximate', rough: 'The shape of this building is approximate.', site: 'Building site. No finished towers are drawn here.', unfinished: 'Not confirmed as finished and open yet.',
     gate: 'This route uses a private campus gate. Check with security that you may enter.', recenter: 'Follow me', voice: 'Voice', hours: 'Hours', floor: 'Floor', phone: 'Phone', address: 'Address', speed: 'Ride speed', lang: 'Tiếng Việt', from: 'from your position',
     loadFail: 'The map files did not load. Check your connection and reload the page.', noGl: 'This browser can’t draw 3D graphics. Try an up-to-date Chrome, Safari or Firefox.', inM: 'In {0}, {1}', gpsStop: 'Stop using my location',
   },
   vi: {
     title: 'Bản đồ ăn uống Ocean Park', search: 'Tìm quán ăn', nearby: 'Quán ăn gần đây', above: 'Trên cao', walk: 'Đi bộ', drive: 'Lái xe',
     motorbike: 'Xe máy', foot: 'Đi bộ', gps: 'Dùng vị trí của tôi', start: 'Bắt đầu với GPS', sim: 'Chạy thử mô phỏng', end: 'Kết thúc', close: 'Đóng', back: 'Quay lại',
+    legend: 'Tòa nhà VinUni theo chức năng', lab: 'Phòng lab', classroom: 'Lớp học', library: 'Thư viện', office: 'Văn phòng', dining: 'Căn tin', dormitory: 'Ký túc xá', sports: 'Thể thao', hall: 'Hội trường', hotel: 'Lưu trú',
     all: 'Tất cả', cafe: 'Cà phê', restaurant: 'Món chính', fast_food: 'Đồ ăn nhanh', bubble_tea: 'Trà sữa', bakery: 'Bánh', canteen: 'Căng tin', convenience: 'Tiện lợi', bar: 'Quán bar', landmark: 'Địa danh', building: 'Tòa nhà',
     left: 'Rẽ trái', right: 'Rẽ phải', slight_left: 'Đi chếch trái', slight_right: 'Đi chếch phải', uturn: 'Quay đầu', arrive: 'Điểm đến', straight: 'Đi tiếp',
     onto: 'vào {0}', arrived: 'Bạn đã đến nơi', walkLast: 'Đi bộ thêm {0} đến cửa', done: 'Xong', min: 'phút', remaining: 'còn lại', kmh: 'km/h', arriveAt: 'Đến lúc {0}',
     none: 'Không có kết quả. Thử từ khóa hoặc loại khác.', noPlaces: 'Chưa có dữ liệu quán ăn.', noRoute: 'Không có đường nào trên bản đồ đến được đây.',
     gpsDenied: 'Trang không đọc được vị trí. Hãy cho phép vị trí trong trình duyệt, hoặc chạy thử mô phỏng.', gpsWait: 'Đang tìm vị trí…', gpsWeak: 'Sóng GPS yếu, lệch khoảng {0} m',
-    gpsFar: 'Bạn đang cách khu vực bản đồ {0} nên chưa thể dẫn đường. Hãy chạy thử mô phỏng.', moved: 'Đã đặt điểm xuất phát', rerouted: 'Đã tìm đường mới', approx: 'Vị trí gần đúng', site: 'Công trường đang xây, nên chưa vẽ tòa nhà hoàn thiện.', unfinished: 'Chưa xác nhận các tòa này đã bàn giao.',
+    gpsFar: 'Bạn đang cách khu vực bản đồ {0} nên chưa thể dẫn đường. Hãy chạy thử mô phỏng.', moved: 'Đã đặt điểm xuất phát', rerouted: 'Đã tìm đường mới', approx: 'Vị trí gần đúng', rough: 'Hình khối của tòa này là gần đúng.', site: 'Công trường đang xây, nên chưa vẽ tòa nhà hoàn thiện.', unfinished: 'Chưa xác nhận đã xây xong và đi vào sử dụng.',
     gate: 'Đường này đi qua cổng riêng. Hỏi bảo vệ xem có được vào không.', recenter: 'Theo tôi', voice: 'Giọng nói', hours: 'Giờ mở', floor: 'Tầng', phone: 'Điện thoại', address: 'Địa chỉ', speed: 'Tốc độ chạy thử', lang: 'English', from: 'từ vị trí của bạn',
     loadFail: 'Không tải được bản đồ. Kiểm tra kết nối rồi tải lại trang.', noGl: 'Trình duyệt không hiển thị được đồ họa 3D. Hãy thử Chrome, Safari hoặc Firefox mới.', inM: '{0} nữa, {1}', gpsStop: 'Ngừng dùng vị trí',
   },
@@ -38,3 +40,20 @@ export function metres(m) {
 }
 // Search that ignores Vietnamese accents.
 export const plain = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
+// What a campus building is for, such as "Thư viện" or "Library".
+export const useOf = p => (lang === 'en' ? p.use_en || p.use_vi : p.use_vi) || '';
+// The data's notes are in English. These are all of its sentences, in Vietnamese.
+const NOTES = [
+  [/Point is on the street in its address; house number not checked\./, 'Điểm nằm trên đúng con đường trong địa chỉ, chưa kiểm tra số nhà.'],
+  [/Address gives no tower or street to check the point against\./, 'Địa chỉ không ghi tòa hay đường nên chưa đối chiếu được.'],
+  [/Listed in the mall directory; point is the middle of the mall, not the shop\./, 'Có trong danh mục trung tâm thương mại. Điểm này là giữa tòa nhà, không phải cửa quán.'],
+  [/Inside the mall\. The point is not the shop door; enter by a mall entrance\./, 'Nằm trong trung tâm thương mại. Điểm này không phải cửa quán, hãy vào bằng cửa chính.'],
+  [/Point is within 40 m of tower (\S+), the tower in its address\. Shop door not confirmed\./, 'Điểm cách tòa $1 trong địa chỉ không quá 40 m. Chưa xác nhận cửa quán.'],
+  [/Official source gives building and floor only; the point is on the building edge, entrance not confirmed\./, 'Nguồn chính thức chỉ ghi tòa nhà và tầng. Điểm nằm ở mép tòa, chưa xác nhận lối vào.'],
+  [/New building, position approximate and entrance unknown\./, 'Tòa mới, vị trí gần đúng, chưa rõ lối vào.'],
+  [/News reports in September 2026 had it under construction, so check that the canteen is open\./, 'Báo chí tháng 9/2026 đưa tin tòa còn đang xây, hãy kiểm tra căng tin đã mở chưa.'],
+  [/From a 2022 guide, so check it still runs\./, 'Theo cẩm nang năm 2022, hãy kiểm tra còn hoạt động không.'],
+  [/Source point was (\d+) m from tower (\S+), which its address names, so it was moved to the edge of \S+\. Shop door unknown\./, 'Điểm gốc cách tòa $2 trong địa chỉ $1 m nên đã được dời về mép tòa. Chưa rõ cửa quán.'],
+  [/Placed by hand from its published description; could be off by 100 m or more\. Needs a check on site\./, 'Đặt thủ công theo mô tả, có thể lệch từ 100 m trở lên. Cần kiểm tra tại chỗ.'],
+];
+export const noteOf = s => lang === 'en' ? s : NOTES.reduce((a, [from, to]) => a.replace(from, to), s);

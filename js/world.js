@@ -14,6 +14,7 @@ export const DAY = {
   tower1: 0xf4efe6, tower2: 0xeee3d3, tower3: 0xe2e6e8, tower4: 0xf6ead9, accentBlue: 0x7fa9bf, accentClay: 0xc98a68, accentSlate: 0x7c8894, accentGold: 0xd6b27a, podium: 0xcfc6b8, slab: 0xf7f4ee, plant: 0xbfc4c6,
   awn0: 0xd8463a, awn1: 0x2f8f6b, awn2: 0x2f6fb0, awn3: 0xe9b23c, awn4: 0xf2efe8, awn5: 0x8c5a3c, crane: 0xf0b429, screen: 0x2c4f9e,
   tennis: 0x3f7fb5, basketball: 0xc9713f, volleyball: 0xd9994e, badminton: 0x3e9a6a, tabletennis: 0x4a9aa0, football: 0x58ad55, pickleball: 0x5a74b8, playground: 0xe0a45f, shelter: 0x2f7f86,
+  lab: 0xe57a6f, classroom: 0x6f83dd, library: 0xf0bf45, office: 0x4fb783, canteen: 0xa77bd8, dormitory: 0x5aa9e6, sports: 0x3fa9ad, hall: 0x8c97a5, hotel: 0xe07fb4, garage: 0x9aa4ae,
 };
 export const NIGHT = {
   skyTop: 0x0b1a33, skyLow: 0x2c4465, ground: 0x2c3442, road: 0x4a5464, roadEdge: 0x77818f, walk: 0x4d4c50, mark: 0xc9d2dd, gold: 0xd9a441,
@@ -24,6 +25,7 @@ export const NIGHT = {
   tower1: 0x727789, tower2: 0x6f717f, tower3: 0x6a738a, tower4: 0x737482, accentBlue: 0x415875, accentClay: 0x604a4a, accentSlate: 0x404960, accentGold: 0x655c53, podium: 0x626572, slab: 0x73798d, plant: 0x5c6479,
   awn0: 0x662c33, awn1: 0x1f4c4b, awn2: 0x1f3e6e, awn3: 0x6d5c34, awn4: 0x71778a, awn5: 0x463534, crane: 0x705d2a, screen: 0x1e3065,
   tennis: 0x264570, basketball: 0x603f35, volleyball: 0x67513d, badminton: 0x26514b, tabletennis: 0x2b5166, football: 0x305a40, pickleball: 0x314172, playground: 0x6a5645, shelter: 0x1f4559,
+  lab: 0x804b4d, classroom: 0x454f86, library: 0x866d37, office: 0x356958, canteen: 0x614b84, dormitory: 0x3b628b, sports: 0x2d626d, hall: 0x545969, hotel: 0x35557c, garage: 0x5b606e,
 };
 
 const ZONES = /Ngọc Trai|San Hô|Sao Biển|Hải Âu|Biển Hồ|Hải Đăng|Đại Dương/;

@@ -7,7 +7,7 @@ import { Navigator } from './nav.js';
 import { RouteLine, Marker, Sign, handlebars } from './overlay.js';
 import { Labels, icon } from './labels.js';
 import { toWorld, dist, clamp, lerp, angleDiff, heading } from './geo.js';
-import { t, nameOf, metres, plain, lang, setLang, store } from './i18n.js';
+import { t, nameOf, noteOf, useOf, metres, plain, lang, setLang, store } from './i18n.js';
 
 const $ = id => document.getElementById(id), body = document.body, RAD = Math.PI / 180;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -120,10 +120,10 @@ async function start() {
     }
     const seen = new Set(map.landmarks.flatMap(l => [l.name, l.name_en].map(plain))), lakes = new Set(map.landmarks.map(l => l.osm_id));
     for (const b of map.buildings) {
-      if (!b.name || seen.has(plain(b.name))) continue;
+      if (!b.name || seen.has(plain(b.name)) || b.campus && map.landmarks.some(l => l.building?.campus && l.name.match(/Tòa [A-Z]\b/)?.[0] === b.name)) continue;
       seen.add(plain(b.name));
-      const d = { id: 'b:' + b.id, name: b.name, name_en: b.name_en, category: 'building', ...b.center, roof: b.height };
-      buildings.push(d); items.push({ type: 'building', data: d, x: d.x, z: d.z, y: b.height + 2, rank: 20 + b.height / 100, far: 700, near: 0, pick: false });
+      const d = { id: 'b:' + b.id, name: b.name, name_en: b.name_en, category: 'building', ...b.center, roof: b.height, use: b.use, use_vi: b.use_vi, use_en: b.use_en, rough: b.rough, status: b.status };
+      buildings.push(d); items.push({ type: 'building', data: d, x: d.x, z: d.z, y: b.height + 2, rank: b.use ? 59 : 20 + b.height / 100, far: b.use ? 1100 : 700, near: 0, pick: !!b.use });
     }
     // Neighbourhood names, placed at the middle of what carries the name.
     const groups = new Map(), join = (n, p) => { if (!groups.has(n)) groups.set(n, []); groups.get(n).push(p); };
@@ -149,15 +149,17 @@ async function start() {
     const q = plain($('search').value.trim()), cats = ['all', ...new Set(map.places.map(p => p.category))];
     $('chips').replaceChildren(...(map.places.length ? cats : []).map(c => { const b = document.createElement('button'); b.textContent = t(c); b.setAttribute('aria-pressed', c === s.cat); b.onclick = () => { s.cat = c; paintList(); }; return b; }));
     if (!times) refreshTimes();
-    const hit = p => q.split(/\s+/).every(w => plain([p.name, p.name_en, p.cuisine, p.address, p.inside, t(p.category)].join(' ')).includes(w));
+    // A word of one or two letters, such as the M in "Tòa M", must match a whole word.
+    const hit = p => { const text = plain([p.name, p.name_en, p.cuisine, p.address, p.inside, p.use_vi, p.use_en, t(p.category)].join(' ')), words = text.split(/[^a-z0-9.]+/); return q.split(/\s+/).every(w => w.length < 3 && !/\d/.test(w) ? words.some(x => x === w) || !w : text.includes(w)); };
     const food = map.places.filter(p => (s.cat === 'all' || p.category === s.cat) && hit(p));
     const named = p => q && plain(nameOf(p)).includes(q) ? 0 : 1;
     food.sort((a, b) => named(a) - named(b) || (times.get(a) ?? 1e9) - (times.get(b) ?? 1e9));
     const other = q && s.cat === 'all' ? [...map.landmarks, ...buildings].filter(hit).slice(0, 12) : [];
-    $('rows').replaceChildren(...[...food.slice(0, 80), ...other].map(p => {
+    const found = [...food.slice(0, 80), ...other]; if (q) found.sort((a, b) => named(a) - named(b));
+    $('rows').replaceChildren(...found.map(p => {
       const b = document.createElement('button'), box = document.createElement('div'), n = document.createElement('b'), d = document.createElement('small');
       b.className = 'row' + (map.places.includes(p) ? '' : ' other'); b.innerHTML = icon(p.category);
-      n.textContent = nameOf(p); d.textContent = [t(p.category), p.address].filter(Boolean).join(', '); box.append(n, d); b.append(box);
+      n.textContent = nameOf(p); d.textContent = [useOf(p) || t(p.category), p.address].filter(Boolean).join(', '); box.append(n, d); b.append(box);
       if (times.get(p) != null) { const e = document.createElement('em'); e.textContent = clock(times.get(p)); b.append(e); }
       b.onclick = () => choose(p); return b;
     }));
@@ -178,10 +180,11 @@ async function start() {
   }
   function overview() { const r = nav.route; fit([nav.pos, s.dest, ...(r ? r.pts : [])]); }
   function clear() { s.mode = 'browse'; s.dest = null; sign.g.visible = false; useRoute(null); s.follow = false; times = null; paint(); }
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
   function paintCard() {
-    const p = s.dest, card = $('card'), r = nav.route, el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+    const p = s.dest, card = $('card'), r = nav.route;
     const head = el('div', 'head'), box = el('div'), x = el('button', 'x'); x.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg>'; x.setAttribute('aria-label', t('close')); x.onclick = clear;
-    box.append(el('h1', '', nameOf(p)), el('small', '', [t(p.category), p.cuisine].filter(Boolean).join(', ').replaceAll(';', ', ').replaceAll('_', ' '))); head.append(box, x);
+    box.append(el('h1', '', nameOf(p)), el('small', '', [useOf(p) || t(p.category), p.cuisine].filter(Boolean).join(', ').replaceAll(';', ', ').replaceAll('_', ' '))); head.append(box, x);
     const modes = el('div', 'modes'); modes.setAttribute('role', 'radiogroup');
     for (const m of ['motorbike', 'foot']) {
       const q = s.routes[m], b = el('button'); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', m === s.vehicle); b.disabled = !q;
@@ -195,8 +198,9 @@ async function start() {
     card.replaceChildren(head, modes, go);
     if (!r) card.append(el('p', 'note', t('noRoute')));
     else if (r.gate) card.append(el('p', 'note', t('gate')));
+    if (p.rough) card.append(el('p', 'note', t('rough')));
     if (p.status) card.append(el('p', 'note', t(p.kind === 'construction_site' ? 'site' : 'unfinished')));
-    if (p.location_confidence === 'approximate') card.append(el('p', 'note', t('approx') + (p.location_note ? `. ${p.location_note}` : '')));
+    if (p.location_confidence === 'approximate') card.append(el('p', 'note', t('approx') + (p.location_note ? `. ${noteOf(p.location_note)}` : '')));
     card.append(info);
   }
 
@@ -246,8 +250,8 @@ async function start() {
     $('turnDist').style.fontSize = here ? '24px' : '';
     set($('speed').firstElementChild, String(Math.round(nav.speed * 3.6)));
     const secs = r.seconds * nav.left / r.length;
-    set($('eta').firstElementChild, here ? metres(r.length) : `${clock(secs)} · ${metres(nav.left)}`);
-    set($('eta').lastElementChild, here ? s.dest.address || '' : t('arriveAt', new Date(Date.now() + secs * 1000).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })));
+    set($('eta').firstElementChild, here ? metres(r.length) : clock(secs));
+    set($('eta').lastElementChild, here ? s.dest.address || '' : metres(nav.left) + ' · ' + t('arriveAt', new Date(Date.now() + secs * 1000).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })));
     set($('end'), t(here ? 'done' : 'end')); $('rate').hidden = nav.source !== 'sim' || here; set($('rate'), nav.rate + '×');
     if (!here) for (const at of s.vehicle === 'foot' ? [12] : [30, 150]) {
       const id = step.at + '@' + at;
@@ -270,6 +274,7 @@ async function start() {
     for (const b of $('views').children) b.textContent = t(b.dataset.v);
     $('gps').setAttribute('aria-label', t(nav.watch != null ? 'gpsStop' : 'gps')); $('gps').title = t('gps'); $('voice').setAttribute('aria-label', t('voice')); $('recenter').lastElementChild.textContent = t('recenter');
     $('speed').lastElementChild.textContent = t('kmh'); $('rate').setAttribute('aria-label', t('speed')); $('credit').textContent = config.credit;
+    $('legend').setAttribute('aria-label', t('legend')); $('legend').replaceChildren(...uses.map(u => el('li', 'use ' + u, t(u === 'canteen' ? 'dining' : u))));
     const on = s.mode === 'nav';
     $('top').hidden = $('panel').hidden = on; $('turn').hidden = $('ride').hidden = !on;
     $('list').hidden = s.mode !== 'browse'; $('card').hidden = s.mode !== 'preview'; $('grip').hidden = s.mode !== 'browse';
@@ -343,13 +348,20 @@ async function start() {
     if (s.dest) sign.text(nameOf(s.dest), metres(nav.running ? nav.left + nav.route.lastLeg : nav.route ? nav.route.length + nav.route.lastLeg : dist(nav.pos, s.dest)));
     cameraFrame(dt, now);
     if (world.shadowDirty) { renderer.shadowMap.needsUpdate = true; world.shadowDirty = false; }
-    renderer.render(scene, camera);
+    renderer.render(scene, camera); paintLegend();
     const clearBoxes = [];
     if (s.dest) { const v = sign.sprite.getWorldPosition(new THREE.Vector3()).project(camera), w = sign.sprite.scale.x / (2 * Math.tan(camera.fov / 2 * RAD) * camera.position.distanceTo(sign.g.position)) * H; if (v.z < 1) { const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H; clearBoxes.push([x - w / 2, y - w * 0.375, x + w / 2, y]); } }
     labels.update(camera, W, H, s.view === 'above', s.dest, clearBoxes);
     if (nav.running && now - paintAt > 120) { paintAt = now; paintRide(); }
     // Slow device: draw fewer pixels first, then drop shadows.
     if (!force && dt < 0.1) { frames++; slow = lerp(slow, dt, 0.05); if (frames > 90 && slow > 0.036) { frames = 0; if (quality > 1) { quality = Math.max(1, quality * 0.7); layout(); } else if (world.sun.castShadow) world.sun.castShadow = false; } }
+  }
+  // The key to the campus colours shows only while the campus is in view from above.
+  const campus = map.buildings.filter(b => b.campus && b.use), uses = ['classroom', 'lab', 'library', 'office', 'canteen', 'hall', 'sports', 'dormitory', 'hotel'].filter(u => campus.some(b => b.use === u));
+  const span = campus.reduce((a, { center: c }) => [Math.min(a[0], c.x), Math.max(a[1], c.x), Math.min(a[2], c.z), Math.max(a[3], c.z)], [Infinity, -Infinity, Infinity, -Infinity]);
+  function paintLegend() {
+    const p = controls.target;
+    $('legend').hidden = s.view !== 'above' || s.mode !== 'browse' || $('panel').classList.contains('tall') || camera.position.distanceTo(p) > 1100 || p.x < span[0] - 80 || p.x > span[1] + 80 || p.z < span[2] - 80 || p.z > span[3] + 80;
   }
   const home = toWorld(config.home.at);
   paint(); setView('above'); flyTo(home, config.home.distance * (W < H ? 1.35 : 1), config.home.bearing * RAD, 0.95, 0); wake(3000);

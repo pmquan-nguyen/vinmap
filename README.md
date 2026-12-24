@@ -43,5 +43,7 @@ To update the data: `python3 tools/prepare_data.py SOURCE_DIR data/`
 - The Eiffel, clock tower, Japanese bridge and whale models stand on clear ground near where sources place them. Their exact spots and sizes are not published.
 - Building sites are drawn with a crane, never as finished towers.
 - Food places have not been checked on site, and most positions are approximate. The place card says so.
+- Campus roofs are coloured by `function` in the building data, and the key at the top shows the colours. Buildings with `outline: approximate` (Tòa M, P, Q, R, S, T and U) are plain blocks placed by hand.
+- Place notes come from the data in English. Their Vietnamese text is in `NOTES` in `js/i18n.js`; add a line there for a new kind of note.
 - The routing uses a private campus gate only when a trip starts or ends behind it. Whether riders may enter is up to campus security.
 - Turn restrictions, traffic lights and live traffic are not in the data.

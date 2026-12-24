@@ -81,7 +81,7 @@ body:not([data-view=above])[data-mode=browse] #panel:not(.tall) { display: none 
 
 #ride { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; background: var(--paper); border-radius: 20px 20px 0 0; box-shadow: var(--shadow); display: flex; align-items: center; gap: 14px; padding: 12px calc(16px + var(--r)) calc(26px + var(--b)) calc(16px + var(--l)) }
 #ride b { display: block; font-size: 26px; font-weight: 800; line-height: 1.1; white-space: nowrap } #ride span { font-size: 14px; color: var(--soft) }
-#speed { text-align: center; min-width: 58px } #eta { flex: 1 } #eta b { font-size: 22px } #eta span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#speed { text-align: center; min-width: 58px } #eta { flex: 1; min-width: 0 } #eta b { font-size: 22px } #eta span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 #rate { background: var(--tint); border-radius: 14px; font-weight: 700; min-width: 52px; min-height: 52px } #end { background: var(--red); color: #fff; border-radius: 14px; font-weight: 700; padding: 0 18px; min-height: 52px }
 
 #toast { position: absolute; z-index: 5; left: 50%; translate: -50% 0; top: calc(var(--topdock, 74px) + var(--t)); width: max-content; max-width: min(420px, calc(100% - 32px)); background: #12202e; color: #fff; border-radius: 12px; padding: 11px 16px; font-size: 15px; box-shadow: var(--shadow) }
@@ -101,3 +101,12 @@ body:not([data-view=above])[data-mode=browse] #panel:not(.tall) { display: none 
 }
 @media (max-height: 480px) { #turn b { font-size: 26px } #arrow { width: 44px; height: 44px } #views button { min-height: 38px } }
 @media (max-width: 380px) { #ride { gap: 9px } #ride b, #eta b { font-size: 19px } #end { padding: 0 12px } #views button { padding: 0 13px } }
+
+/* Campus buildings: the dot matches the colour of the roof. */
+.use { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 12px; font-weight: 600 }
+.use::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--use, #8c97a5); box-shadow: 0 0 0 1.5px #fff }
+.use.lab { --use: #e57a6f } .use.classroom { --use: #6f83dd } .use.library { --use: #f0bf45 } .use.office { --use: #4fb783 } .use.canteen { --use: #a77bd8 }
+.use.dormitory { --use: #5aa9e6 } .use.sports { --use: #3fa9ad } .use.hotel { --use: #e07fb4 }
+#legend { position: absolute; z-index: 1; top: calc(72px + var(--t)); left: 0; right: 0; margin: 0; padding: 0 calc(12px + var(--r)) 6px calc(12px + var(--l)); list-style: none; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none }
+#legend .use { flex: none; background: var(--paper); border-radius: 14px; padding: 5px 10px; box-shadow: var(--shadow) }
+@media (min-width: 760px) { #legend { top: 12px; left: 392px; right: 12px; padding: 0; flex-wrap: wrap; overflow: visible } }
