@@ -27,6 +27,7 @@ Then open http://localhost:8000. Browsers give a page the GPS position only on `
 | `js/world.js` | builds the scene: ground, roads, light |
 | `js/buildings.js`, `js/landmarks.js` | building styles, tower names, landmark models |
 | `js/street.js`, `js/shapes.js` | courts, bus stops, cranes; mesh helpers |
+| `js/shops.js` | a 3D model for each kind of food place, and which place gets which |
 | `js/route.js` | road graph, routing and turns |
 | `js/nav.js` | GPS and simulated ride |
 | `js/gestures.js` | the camera over the map, and touch, mouse and wheel |
@@ -41,6 +42,7 @@ To update the data: `python3 tools/prepare_data.py SOURCE_DIR data/`
 ## What to know about the data
 
 - © OpenStreetMap contributors ([ODbL](https://www.openstreetmap.org/copyright)), Overture Maps Foundation. Nothing is copied from Google Maps or Apple Maps.
+- The model at a food place follows the words in its name, then its cuisine, then its category. Places that say none of these get a covered dish. Pins stand at the edge of the nearest street, not at the shop door.
 - Most building heights and all road widths are estimates. Building colours are assumptions.
 - The Eiffel, clock tower, Japanese bridge and whale models stand on clear ground near where sources place them. Their exact spots and sizes are not published.
 - Building sites are drawn with a crane, never as finished towers.

@@ -70,7 +70,7 @@ export class World {
     if (!this.buildingAt(p)) return { x: p.x, z: p.z };
     const r = this.roadNear(p, 70);
     if (!r) return null;
-    const back = Math.min(r.d, r.road.width / 2 + 1), k = r.d ? back / r.d : 0, at = { x: r.x + (p.x - r.x) * k, z: r.z + (p.z - r.z) * k };
+    const back = Math.min(r.d, r.road.width / 2 + 2.6), k = r.d ? back / r.d : 0, at = { x: r.x + (p.x - r.x) * k, z: r.z + (p.z - r.z) * k };
     return this.buildingAt(at) ? { x: r.x, z: r.z } : at;
   }
   // Is a building between the camera and this point?

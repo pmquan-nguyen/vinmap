@@ -7,10 +7,13 @@ const P = {
   bakery: 'M4 13a4 4 0 013-6h10a4 4 0 013 6l-1 6H5zM9 11l-1 4M15 11l1 4M12 11v4', convenience: 'M5 9h14l-1 12H6zM9 9V7a3 3 0 016 0v2', bar: 'M5 4h14l-7 8zM12 12v8M8 20h8',
   restaurant: 'M3 11h18a9 9 0 01-5 8H8a9 9 0 01-5-8zM8 7l1-3M12 7l1-3M16 7l1-3', other: 'M4 21V8l8-5 8 5v13M9 21v-6h6v6',
 };
-export const icon = kind => `<span class="ic"><svg viewBox="0 0 24 24"><path d="${P[kind] || (['fast_food', 'canteen'].includes(kind) ? P.restaurant : P.other)}"/></svg></span>`;
+let pictures = {};
+export const setPictures = p => { pictures = p; };
+// A food place shows its model; everything else has a flat symbol.
+export const icon = (kind, shop) => pictures[shop] ? `<span class="ic pic"><img alt="" src="${pictures[shop]}"></span>` : `<span class="ic"><svg viewBox="0 0 24 24"><path d="${P[kind] || (['fast_food', 'canteen'].includes(kind) ? P.restaurant : P.other)}"/></svg></span>`;
 
 const short = (s, n) => s.length > n ? s.slice(0, n - 2).trimEnd() + '…' : s;
-const EVERY = 260, FADE = 220;
+const PIN = 36, EVERY = 260, FADE = 220;
 
 export class Labels {
   constructor(root, onPick, world) { this.root = root; this.onPick = onPick; this.world = world; this.items = []; this.v = new THREE.Vector3(); this.next = 0; }
@@ -23,7 +26,7 @@ export class Labels {
   element(it) {
     const el = document.createElement(it.pick ? 'button' : 'div');
     el.className = 'lb ' + it.type;
-    if (it.type === 'place') el.innerHTML = icon(it.data.category);
+    if (it.type === 'place') el.innerHTML = icon(it.data.category, it.data.shop);
     const s = document.createElement('span'); s.textContent = short(nameOf(it.data), it.type === 'place' ? 22 : 28); el.append(s);
     const use = useOf(it.data);
     if (use) { const u = document.createElement('small'); u.className = 'use ' + it.data.use; u.textContent = use; s.append(u); }
@@ -36,7 +39,7 @@ export class Labels {
     const v = this.v.set(it.x, this.above ? it.y : Math.min(it.y, 4.5), it.z).project(this.camera);
     if (v.z >= 1) return false;
     const pin = it.type === 'place'; it.px = (v.x + 1) / 2 * this.w; it.py = (1 - v.y) / 2 * this.h;
-    if (it.el) { it.left = it.px - (pin ? 14 : it.w / 2); it.top = it.py - (pin ? it.h + 7 : it.h / 2); }
+    if (it.el) { it.left = it.px - (pin ? PIN / 2 : it.w / 2); it.top = it.py - (pin ? it.h + 7 : it.h / 2); }
     return Math.abs(v.x) < 1 + slack && Math.abs(v.y) < 1 + slack;
   }
   update(camera, w, h, above, skip, clear, now, zoom) {
@@ -64,7 +67,7 @@ export class Labels {
   // They leave only when they clearly run into a more important one. New ones need clear space around them.
   choose(skip, clear, now) {
     const boxes = [...clear], cam = this.camera.position, max = this.above ? (this.w < 700 ? 20 : 40) : 7; let shown = 0;
-    const box = (it, m, mini) => [it.left - m, it.top - m, it.left + (mini ? 28 : it.w) + m, it.top + it.h + m];
+    const box = (it, m, mini) => [it.left - m, it.top - m, it.left + (mini ? PIN : it.w) + m, it.top + it.h + m];
     const free = b => !boxes.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
     const near = (it, room) => {
       const d = Math.hypot(cam.x - it.x, cam.z - it.z, cam.y);

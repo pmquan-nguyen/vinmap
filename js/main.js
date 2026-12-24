@@ -5,7 +5,8 @@ import { Router } from './route.js';
 import { Navigator } from './nav.js';
 import { RouteLine, Marker, Sign, handlebars } from './overlay.js';
 import { MapView } from './gestures.js';
-import { Labels, icon } from './labels.js';
+import { Labels, icon, setPictures } from './labels.js';
+import { Shops, shopKind, shopPictures } from './shops.js';
 import { toWorld, dist, clamp, lerp, angleDiff, heading } from './geo.js';
 import { t, nameOf, noteOf, useOf, metres, plain, lang, setLang, store } from './i18n.js';
 
@@ -102,11 +103,13 @@ async function start() {
   }
 
   // ---------- text on the map ----------
+  for (const p of map.places) p.shop = shopKind(p);
+  setPictures(shopPictures(new Set(map.places.map(p => p.shop))));
   const labels = new Labels($('labels'), d => choose(d), world);
   function buildLabels() {
     const items = [], roof = p => { const b = world.buildingAt(p); return b ? b.height : 0; };
     for (const p of map.places) { p.roof = roof(p); if (p.inside?.startsWith('Vincom')) continue; const at = world.streetSide(p); p.pin = at || { x: p.x, z: p.z }; p.pinRoof = at ? 0 : p.roof;
-      items.push({ type: 'place', data: p, ...p.pin, y: p.pinRoof + 0.5, rank: 50 + (p.data_confidence || 0), far: 1500, near: 130, pick: true }); }
+      items.push({ type: 'place', data: p, ...p.pin, y: p.pinRoof + (at ? 7.5 : 0.5), rank: 50 + (p.data_confidence || 0), far: 1500, near: 130, pick: true }); }
     for (const l of map.landmarks) {
       const site = l.kind === 'construction_site', cluster = l.kind === 'tower_cluster', lake = l.kind === 'lake', crane = site && map.areas.find(a => a.id === l.osm_id)?.crane;
       if (crane) Object.assign(l, crane);
@@ -132,19 +135,18 @@ async function start() {
     for (const a of map.areas) if (a.name && a.kind === 'water' && !lakes.has(a.id)) { const c = a.outer.reduce((m, p) => ({ x: m.x + p.x / a.outer.length, z: m.z + p.z / a.outer.length }), { x: 0, z: 0 }); items.push({ type: 'water', data: a, ...c, y: 0, rank: 30, far: 3000 }); }
     spread(items); labels.set(items);
   }
-  // Several places at one address share a point. Set their pins side by side.
+  // Several places at one address share a point. Set their pins side by side, off the road and outside buildings where there is room.
   function spread(items) {
-    const pins = items.filter(i => i.type === 'place' && !i.data.pinRoof), done = [];
-    for (const i of pins) {
-      for (let k = 1; k < 40 && done.some(o => Math.hypot(o.x - i.x, o.z - i.z) < 7); k++) {
-        const a = k * 2.4, d = 4 * Math.sqrt(k), p = { x: i.data.pin.x + Math.cos(a) * d, z: i.data.pin.z + Math.sin(a) * d };
-        if (!world.buildingAt(p)) Object.assign(i, p);
-      }
+    const done = [], apart = p => !done.some(o => Math.hypot(o.x - p.x, o.z - p.z) < 7), off = p => { const r = world.roadNear(p, 20); return !r || r.d > r.road.width / 2 + 0.8; };
+    for (const i of items.filter(i => i.type === 'place' && !i.data.pinRoof)) {
+      const spots = Array.from({ length: 40 }, (_, k) => ({ x: i.x + Math.cos(k * 2.4) * 3 * Math.sqrt(k), z: i.z + Math.sin(k * 2.4) * 3 * Math.sqrt(k) })).filter(p => apart(p) && !world.buildingAt(p));
+      Object.assign(i, spots.find(off) || spots[0]);
       i.data.pin = { x: i.x, z: i.z }; done.push(i);
     }
   }
   const buildings = [];
   buildLabels();
+  const shops = new Shops(world, map.places);
 
   // ---------- list and place card ----------
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
@@ -169,7 +171,7 @@ async function start() {
     const found = [...food.slice(0, 80), ...other]; if (q) found.sort((a, b) => named(a) - named(b));
     $('rows').replaceChildren(...found.map(p => {
       const b = document.createElement('button'), box = document.createElement('div'), n = document.createElement('b'), d = document.createElement('small');
-      b.className = 'row' + (map.places.includes(p) ? '' : ' other'); b.innerHTML = icon(p.category);
+      b.className = 'row' + (map.places.includes(p) ? '' : ' other'); b.innerHTML = icon(p.category, p.shop);
       n.textContent = nameOf(p); d.textContent = [useOf(p) || t(p.category), p.address].filter(Boolean).join(', '); box.append(n, d); b.append(box);
       if (times.get(p) != null) { const e = document.createElement('em'); e.textContent = clock(times.get(p)); b.append(e); }
       b.onclick = () => choose(p); return b;
@@ -360,7 +362,7 @@ async function start() {
     if (!force && !nav.running && nav.source !== 'gps' && now > awake) return;
     nav.update(dt);
     if (s.dest) sign.text(nameOf(s.dest), metres(nav.running ? nav.left + nav.route.lastLeg : nav.route ? nav.route.length + nav.route.lastLeg : dist(nav.pos, s.dest)));
-    cameraFrame(dt, now);
+    cameraFrame(dt, now); shops.update(s.view === 'above', view.at.d);
     if (world.shadowDirty) { renderer.shadowMap.needsUpdate = true; world.shadowDirty = false; }
     renderer.render(scene, camera); paintLegend();
     const clearBoxes = [];
