@@ -79,6 +79,26 @@ export function decorate(t, b, lm, { wall, top, slot: named }) {
         add(t, g, at({ ...part, side: (part.side || 0) + (i + 0.5 - n / 2) * w0 }, h / 2), named(i % 3 === 1 ? 'accentBlue' : i % 3 ? 'tower3' : 'white'));
       }
     }
+    if (part.part === 'vault') {
+      // A barrel roof lying along the front, with a flat arch at each end.
+      const g = new THREE.CylinderGeometry(d / 2, d / 2, w, 28, 1, false, 0, Math.PI); g.rotateZ(Math.PI / 2); g.scale(1, h / (d / 2), 1); g.computeVertexNormals(); add(t, g, at(part, y), slot);
+    }
+    if (part.part === 'gable') add(t, extrude([[-w / 2, 0], [w / 2, 0], [0, h]], d), at(part, y), slot);
+    if (part.part === 'drum') { add(t, new THREE.CylinderGeometry(w / 2, w / 2, h, 28), at(part, y + h / 2), slot); add(t, new THREE.CylinderGeometry(w / 2 + 0.6, w / 2 + 0.6, 0.7, 28), at(part, y + h), slot); }
+    if (part.part === 'arch') {
+      const o = part.open / 2, k = h * 0.72 - o, hole = [[-o, 0]];
+      for (let i = 0; i <= 14; i++) { const a = Math.PI * (1 - i / 14); hole.push([Math.cos(a) * o, k + Math.sin(a) * o]); }
+      hole.push([o, 0]);
+      add(t, extrude([[-w / 2, 0], ...hole, [w / 2, 0], [w / 2, h], [-w / 2, h]], d), at(part, 0), slot); add(t, new THREE.BoxGeometry(w + 1.4, 1, d + 1.4), at(part, h), slot);
+      for (const s of [-1, 1]) add(t, new THREE.BoxGeometry(part.wing, h * 0.45, d * 0.8), at({ ...part, side: s * (w + part.wing) / 2 }, h * 0.225), slot);
+    }
+    if (part.part === 'colonnade') for (const s of [0, Math.PI]) {
+      const r = w / 2, half = part.arc / 2;
+      for (let i = 0; i < part.count; i++) { const a = s + (i / (part.count - 1) * 2 - 1) * half * 0.96; add(t, new THREE.CylinderGeometry(0.38, 0.45, h, 9), at({ side: Math.cos(a) * r, ahead: Math.sin(a) * r }, h / 2), slot); }
+      add(t, arc(r - 0.9, r + 0.9, s - half, s + half, 0.9), at(part, h), slot);
+    }
+    // Curved steps behind a round stage.
+    if (part.part === 'steps') for (let i = 0; i < part.count; i++) add(t, arc(w / 2 + i * d, w / 2 + (i + 1) * d, -Math.PI / 2 - part.arc / 2, -Math.PI / 2 + part.arc / 2, (i + 1) * h), at(part, 0), slot);
     if (part.part === 'screen') add(t, new THREE.BoxGeometry(w, h, 0.6), at(part, y + h / 2), slot);
     if (part.part === 'tower') {
       const s = part.spire || w * 0.9;
@@ -102,6 +122,19 @@ export function decorate(t, b, lm, { wall, top, slot: named }) {
       add(t, new THREE.BoxGeometry(w + 3, 1.4, d === w ? 4 : d), at(part, ch + 0.7), wall);
     }
   }
+}
+
+// A flat outline, side by height, given a depth.
+function extrude(points, d) {
+  const g = new THREE.ExtrudeGeometry(new THREE.Shape(points.map(p => new THREE.Vector2(...p))), { depth: d, bevelEnabled: false }); g.translate(0, 0, -d / 2);
+  return g;
+}
+
+// A curved block seen from above. Angle 0 is to the side, a quarter turn is straight ahead.
+function arc(r0, r1, a0, a1, h) {
+  const s = new THREE.Shape(); s.absarc(0, 0, r1, a0, a1, false); s.absarc(0, 0, r0, a1, a0, true);
+  const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 18 }); g.rotateX(-Math.PI / 2);
+  return g;
 }
 
 function statue(t, m, k, slot) {

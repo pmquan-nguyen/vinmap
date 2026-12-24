@@ -12,7 +12,7 @@ export const DAY = {
   trunk: 0x8a6a4a, sun: 0xfff1d6, sunPower: 2.35, fill: 0xdcefff, bounce: 0xe0d2b4, fillPower: 1.85, lit: 0,
   villaRed: 0xcf6a45, villaSlate: 0x6f8797, villaClay: 0xb9674f, villaSand: 0xd9a066, villaTeal: 0x6d9a94, cream: 0xfff3df, white: 0xfbfaf5, stone: 0xe4d6c0, blush: 0xf4dccb,
   tower1: 0xf4efe6, tower2: 0xeee3d3, tower3: 0xe2e6e8, tower4: 0xf6ead9, accentBlue: 0x7fa9bf, accentClay: 0xc98a68, accentSlate: 0x7c8894, accentGold: 0xd6b27a, podium: 0xcfc6b8, slab: 0xf7f4ee, plant: 0xbfc4c6,
-  awn0: 0xd8463a, awn1: 0x2f8f6b, awn2: 0x2f6fb0, awn3: 0xe9b23c, awn4: 0xf2efe8, awn5: 0x8c5a3c, crane: 0xf0b429, screen: 0x2c4f9e,
+  awn0: 0xd8463a, awn1: 0x2f8f6b, awn2: 0x2f6fb0, awn3: 0xe9b23c, awn4: 0xf2efe8, awn5: 0x8c5a3c, crane: 0xf0b429, screen: 0x2c4f9e, solar: 0x34475e,
   tennis: 0x3f7fb5, basketball: 0xc9713f, volleyball: 0xd9994e, badminton: 0x3e9a6a, tabletennis: 0x4a9aa0, football: 0x58ad55, pickleball: 0x5a74b8, playground: 0xe0a45f, shelter: 0x2f7f86,
   lab: 0xe57a6f, classroom: 0x6f83dd, library: 0xf0bf45, office: 0x4fb783, canteen: 0xa77bd8, dormitory: 0x5aa9e6, sports: 0x3fa9ad, hall: 0x8c97a5, hotel: 0xe07fb4, garage: 0x9aa4ae,
 };
@@ -23,7 +23,7 @@ export const NIGHT = {
   trunk: 0x40372f, sun: 0xaec6ff, sunPower: 1.1, fill: 0x8fb0e8, bounce: 0x39404d, fillPower: 1.5, lit: 1,
   villaRed: 0x623c38, villaSlate: 0x3a4961, villaClay: 0x593b3d, villaSand: 0x675449, villaTeal: 0x395160, cream: 0x777885, white: 0x757c90, stone: 0x6b6c76, blush: 0x726e7b,
   tower1: 0x727789, tower2: 0x6f717f, tower3: 0x6a738a, tower4: 0x737482, accentBlue: 0x415875, accentClay: 0x604a4a, accentSlate: 0x404960, accentGold: 0x655c53, podium: 0x626572, slab: 0x73798d, plant: 0x5c6479,
-  awn0: 0x662c33, awn1: 0x1f4c4b, awn2: 0x1f3e6e, awn3: 0x6d5c34, awn4: 0x71778a, awn5: 0x463534, crane: 0x705d2a, screen: 0x1e3065,
+  awn0: 0x662c33, awn1: 0x1f4c4b, awn2: 0x1f3e6e, awn3: 0x6d5c34, awn4: 0x71778a, awn5: 0x463534, crane: 0x705d2a, screen: 0x1e3065, solar: 0x1c2738,
   tennis: 0x264570, basketball: 0x603f35, volleyball: 0x67513d, badminton: 0x26514b, tabletennis: 0x2b5166, football: 0x305a40, pickleball: 0x314172, playground: 0x6a5645, shelter: 0x1f4559,
   lab: 0x804b4d, classroom: 0x454f86, library: 0x866d37, office: 0x356958, canteen: 0x614b84, dormitory: 0x3b628b, sports: 0x2d626d, hall: 0x545969, hotel: 0x7e4d71, garage: 0x5b606e,
 };
