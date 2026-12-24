@@ -199,7 +199,7 @@ async function start() {
     if (!r) card.append(el('p', 'note', t('noRoute')));
     else if (r.gate) card.append(el('p', 'note', t('gate')));
     if (p.rough) more.append(el('p', 'note', t('rough')));
-    if (p.status) more.append(el('p', 'note', t(p.kind === 'construction_site' ? 'site' : 'unfinished')));
+    if (p.status && p.status !== 'built') more.append(el('p', 'note', t(p.kind === 'construction_site' ? 'site' : 'unfinished')));
     if (p.location_confidence === 'approximate') more.append(el('p', 'note', t('approx') + (p.location_note ? `. ${noteOf(p.location_note)}` : '')));
     more.append(info); if (!gps) more.append(el('p', 'tip', t('holdTip')));
     card.append(go, more);

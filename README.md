@@ -46,6 +46,7 @@ To update the data: `python3 tools/prepare_data.py SOURCE_DIR data/`
 - Building sites are drawn with a crane, never as finished towers.
 - Food places have not been checked on site, and most positions are approximate. The place card says so.
 - Campus roofs are coloured by `function` in the building data, and the layers button shows the key. Buildings with `outline: approximate` (Tòa M, P, Q, R, S, T and U) are plain blocks placed by hand.
+- Campus roofs, porticos, the arch and the colonnades are simple shapes modelled after photographs, with estimated sizes. No photograph is in the app.
 - Place notes come from the data in English. Their Vietnamese text is in `NOTES` in `js/i18n.js`; add a line there for a new kind of note.
 - The routing uses a private campus gate only when a trip starts or ends behind it. Whether riders may enter is up to campus security.
 - Trees are left out on purpose, in the scene and in `tools/prepare_data.py`.
