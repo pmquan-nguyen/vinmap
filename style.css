@@ -19,14 +19,18 @@ body { position: fixed; inset: 0; touch-action: none; -webkit-user-select: none;
 #stage, #map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: 0 }
 
 #labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none }
-.lb { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 5px; white-space: nowrap; font-size: 13px; font-weight: 600; line-height: 1.2; color: light-dark(#12202e, #fff); text-shadow: 0 0 3px light-dark(#fff, #0b1a33), 0 0 3px light-dark(#fff, #0b1a33), 0 0 5px light-dark(#fff, #0b1a33); padding: 0; min-height: 0; will-change: transform }
-.lb.place { pointer-events: auto; color: var(--redtext) } .lb.landmark { pointer-events: auto; font-weight: 800; font-size: 14px }
+.lb { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 5px; white-space: nowrap; font-size: 13px; font-weight: 600; line-height: 1.2; color: light-dark(#12202e, #fff); text-shadow: 0 0 3px light-dark(#fff, #0b1a33), 0 0 3px light-dark(#fff, #0b1a33), 0 0 5px light-dark(#fff, #0b1a33); padding: 0; min-height: 0; will-change: transform; opacity: 0; transition: opacity .2s; pointer-events: none }
+.lb[data-on="1"] { opacity: 1 } .lb.place[data-on="1"] .ic, .lb.place[data-on="1"]:not(.mini) { pointer-events: auto }
+.lb.place { color: var(--redtext) } .lb.landmark { font-weight: 800; font-size: 14px }
 .lb.zone { font-weight: 800; font-size: 17px }
 .lb.stop { font-weight: 500; color: light-dark(#17646b, #9adbe2) }
 .lb.road { font-weight: 500; color: light-dark(#44525f, #c3cedb) }
 .lb.water { font-weight: 600; font-style: italic; color: light-dark(#0b5c70, #a6e1ee) }
 .ic { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--red); color: #fff; display: grid; place-items: center; text-shadow: none; box-shadow: 0 0 0 2px #fff }
 .ic svg { width: 16px; height: 16px }
+/* A pin: the tip under the circle touches the street where the place is. The finger gets a little more room than the eye. */
+.lb .ic { width: 28px; height: 28px; position: relative } .lb .ic::after { content: ""; position: absolute; left: 9px; top: 25px; border: 5px solid transparent; border-top: 9px solid var(--red); filter: drop-shadow(0 1px 0 #fff) }
+.lb.place::before { content: ""; position: absolute; inset: -7px -5px -9px -7px }
 
 #top { position: absolute; z-index: 3; top: calc(10px + var(--t)); left: 0; right: 0; pointer-events: none } #top > * { pointer-events: auto }
 #searchbox { display: flex; align-items: center; gap: 10px; background: var(--paper); border-radius: 27px; margin: 0 calc(12px + var(--r)) 0 calc(12px + var(--l)); padding: 0 5px 0 17px; height: 54px; box-shadow: var(--shadow) }
@@ -107,3 +111,4 @@ body[data-size=tall]:not([data-mode=nav]) #tools { visibility: hidden }
 .use::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--use, #8c97a5); box-shadow: 0 0 0 1.5px #fff }
 .use.lab { --use: #e57a6f } .use.classroom { --use: #6f83dd } .use.library { --use: #f0bf45 } .use.office { --use: #4fb783 } .use.canteen { --use: #a77bd8 }
 .use.dormitory { --use: #5aa9e6 } .use.sports { --use: #3fa9ad } .use.hotel { --use: #e07fb4 }
+.lb.mini span:not(.ic) { visibility: hidden } .lb.mini::before { right: auto; width: 44px } .lb.behind[data-on="1"] { opacity: .8 }

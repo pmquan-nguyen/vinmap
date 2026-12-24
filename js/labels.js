@@ -9,48 +9,104 @@ const P = {
 };
 export const icon = kind => `<span class="ic"><svg viewBox="0 0 24 24"><path d="${P[kind] || (['fast_food', 'canteen'].includes(kind) ? P.restaurant : P.other)}"/></svg></span>`;
 
-const short = s => s.length > 28 ? s.slice(0, 26).trimEnd() + '…' : s;
+const short = (s, n) => s.length > n ? s.slice(0, n - 2).trimEnd() + '…' : s;
+const EVERY = 260, FADE = 220;
 
 export class Labels {
-  constructor(root, onPick) { this.root = root; this.onPick = onPick; this.items = []; this.v = new THREE.Vector3(); }
+  constructor(root, onPick, world) { this.root = root; this.onPick = onPick; this.world = world; this.items = []; this.v = new THREE.Vector3(); this.next = 0; }
   set(items) {
     this.root.textContent = '';
     this.items = items.sort((a, b) => b.rank - a.rank);
     for (const it of this.items) it.el = null;
   }
-  refresh() { for (const it of this.items) { it.el?.remove(); it.el = null; } }
+  refresh() { for (const it of this.items) { it.el?.remove(); it.el = null; it.on = false; } this.next = 0; }
   element(it) {
     const el = document.createElement(it.pick ? 'button' : 'div');
     el.className = 'lb ' + it.type;
     if (it.type === 'place') el.innerHTML = icon(it.data.category);
-    const s = document.createElement('span'); s.textContent = short(nameOf(it.data)); el.append(s);
+    const s = document.createElement('span'); s.textContent = short(nameOf(it.data), it.type === 'place' ? 22 : 28); el.append(s);
     const use = useOf(it.data);
     if (use) { const u = document.createElement('small'); u.className = 'use ' + it.data.use; u.textContent = use; s.append(u); }
     // Taps come through the map's own gestures. A click without one is a screen reader.
     if (it.pick) { el.tabIndex = -1; el.pick = it.data; el.onclick = e => { if (!e.detail) this.onPick(it.data); }; }
     this.root.append(el); it.w = el.offsetWidth; it.h = el.offsetHeight; it.el = el;
   }
-  update(camera, w, h, above, skip, clear) {
-    const boxes = [...clear], max = above ? (w < 700 ? 16 : 34) : 9, cam = camera.position; let shown = 0;
+  // Where the label goes on the screen. False when its point is behind the camera or outside the view.
+  project(it, slack) {
+    const v = this.v.set(it.x, this.above ? it.y : Math.min(it.y, 4.5), it.z).project(this.camera);
+    if (v.z >= 1) return false;
+    const pin = it.type === 'place'; it.px = (v.x + 1) / 2 * this.w; it.py = (1 - v.y) / 2 * this.h;
+    if (it.el) { it.left = it.px - (pin ? 14 : it.w / 2); it.top = it.py - (pin ? it.h + 7 : it.h / 2); }
+    return Math.abs(v.x) < 1 + slack && Math.abs(v.y) < 1 + slack;
+  }
+  update(camera, w, h, above, skip, clear, now, zoom) {
+    // Another view, destination or category asks for a new choice at once.
+    const mode = above + '|' + (skip?.id ?? '') + '|' + (this.only || '') + '|' + w;
+    if (mode !== this.mode || now < this.last) { this.mode = mode; this.next = 0; }
+    Object.assign(this, { camera, w, h, above, zoom, last: now });
+    if (now >= this.next) { this.next = now + EVERY; this.choose(skip, clear, now); }
     for (const it of this.items) {
-      let ok = shown < max && it.data !== skip && !(this.only && it.type === 'place' && it.data.category !== this.only);
-      if (ok) {
-        const d = Math.hypot(cam.x - it.x, cam.z - it.z, cam.y);
-        ok = above ? d < it.far && d > (it.from || 0) : it.near && d < it.near && d > 5;
-        if (ok) {
-          this.v.set(it.x, above ? it.y : Math.min(it.y, 4.5), it.z).project(camera);
-          ok = this.v.z < 1 && Math.abs(this.v.x) < 1 && Math.abs(this.v.y) < 1;
-        }
-        if (ok) {
-          if (!it.el) this.element(it);
-          const x = (this.v.x + 1) / 2 * w - (it.type === 'place' ? 13 : it.w / 2), y = (1 - this.v.y) / 2 * h - it.h / 2;
-          const b = [x - 5, y - 3, x + it.w + 5, y + it.h + 3];
-          ok = x > 2 && x + it.w < w - 2 && !boxes.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
-          if (ok) { boxes.push(b); shown++; it.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }
-        }
-      }
-      if (it.el && it.on !== ok) it.el.style.visibility = ok ? 'visible' : 'hidden';
-      it.on = it.el ? ok : undefined;
+      if (!it.on && !(it.until > now)) continue;
+      if (this.project(it, 0.25)) it.el.style.transform = `translate(${it.left.toFixed(1)}px,${it.top.toFixed(1)}px)`;
+      else this.show(it, false, now);
     }
+  }
+  // A pin without its name takes less room, so a place can stay on the map where the full label would not fit.
+  shape(it, mini, behind) {
+    if (it.mini !== mini) { it.mini = mini; it.el.classList.toggle('mini', mini); }
+    if (it.behind !== behind) { it.behind = behind; it.el.classList.toggle('behind', behind); }
+  }
+  show(it, on, now) {
+    if (!!it.on === on) return;
+    it.on = on; it.el.dataset.on = on ? 1 : 0; if (!on) it.until = now + FADE;
+  }
+  // Labels on the screen stay as long as they reasonably can, so that they don't blink while the map moves.
+  // They leave only when they clearly run into a more important one. New ones need clear space around them.
+  choose(skip, clear, now) {
+    const boxes = [...clear], cam = this.camera.position, max = this.above ? (this.w < 700 ? 20 : 40) : 7; let shown = 0;
+    const box = (it, m, mini) => [it.left - m, it.top - m, it.left + (mini ? 28 : it.w) + m, it.top + it.h + m];
+    const free = b => !boxes.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
+    const near = (it, room) => {
+      const d = Math.hypot(cam.x - it.x, cam.z - it.z, cam.y);
+      return this.above ? d < it.far * room && d > (it.from || 0) / room : it.near && d < it.near * room && d > 4;
+    };
+    const behind = it => it.type === 'place' && this.world.hidden(it.x, it.y, it.z, cam);
+    const wanted = it => it.data !== skip && !(this.only && it.type === 'place' && it.data.category !== this.only);
+    // Places come first here: nothing else may push one off the map.
+    const standing = this.items.filter(it => it.on), pins = standing.filter(it => it.type === 'place');
+    for (const it of [...pins, ...standing.filter(it => it.type !== 'place')]) {
+      let ok = wanted(it) && near(it, 1.2) && this.project(it, 0.1), mini = it.type === 'place' && it.mini;
+      // A place loses its name before it leaves, and gets it back once there is clear space.
+      if (ok && !mini && it.type === 'place' && !free(box(it, -4))) mini = true;
+      if (ok) ok = free(box(it, mini ? -7 : -4, mini));
+      const back = ok && behind(it);
+      if (back && !this.above) ok = false;
+      if (ok) { this.shape(it, !!mini, back); boxes.push(box(it, 0, mini)); shown++; } else this.show(it, false, now);
+    }
+    // Names come back only where they push nothing else away.
+    const grow = () => {
+      for (const it of pins) {
+        if (!it.on || !it.mini || it.left + it.w > this.w) continue;
+        const own = boxes.findIndex(b => b[0] === it.left && b[1] === it.top); if (own < 0) continue;
+        const [mine] = boxes.splice(own, 1), ok = free(box(it, 8));
+        boxes.push(ok ? box(it, 0) : mine); if (ok) this.shape(it, false, it.behind);
+      }
+    };
+    grow();
+    // First what can be seen, then, close up, the places behind a building.
+    const later = [];
+    const add = (it, back) => {
+      if (shown >= max) return;
+      if (!it.el) { this.element(it); this.project(it, 0); }
+      const fits = b => b[0] >= 0 && b[2] <= this.w && b[1] >= 0 && free(b), pin = it.type === 'place';
+      const full = fits(box(it, pin ? 9 : 6));
+      if (!full && !(pin && fits(box(it, 9, true)))) return;
+      this.shape(it, !full, back); boxes.push(box(it, 0, !full)); shown++; this.show(it, true, now);
+    };
+    for (const it of this.items) {
+      if (it.on || it.until > now || !wanted(it) || !near(it, 1) || !this.project(it, 0)) continue;
+      if (!behind(it)) add(it, false); else if (this.above && this.zoom < 420) later.push(it);
+    }
+    for (const it of later) add(it, true);
   }
 }

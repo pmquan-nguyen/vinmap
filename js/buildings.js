@@ -195,6 +195,7 @@ export function buildBuildings(world) {
   for (const k in B) world.emit(B[k], mats[k], { cast: true });
   world.emit(solid, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { cast: true });
   namePlates(world, plates);
+  towerSigns(world);
 }
 
 function hipRoof(t, ring, y, slot) {
@@ -211,6 +212,27 @@ function hipRoof(t, ring, y, slot) {
   tri([q[0], y], [q[1], y], [c, top]); tri([q[0], y], [c, top], [a, top]);
   tri([q[2], y], [q[3], y], [a, top]); tri([q[2], y], [a, top], [c, top]);
   tri([q[3], y], [q[0], y], [a, top]); tri([q[1], y], [q[2], y], [c, top]);
+}
+
+// The company sign near the top of an office tower, on each long outer wall. Set in data/config.json as "sign".
+function towerSigns(world) {
+  const b = new Bucket();
+  for (const c of world.map.buildings) {
+    if (c.landmark?.sign !== 'vinfast') continue;
+    for (const s of sides(c.outer)) {
+      const m = { x: (s.a.x + s.b.x) / 2 + s.nx * 2, z: (s.a.z + s.b.z) / 2 + s.nz * 2 };
+      if (s.l < 18 || c.height < 100 || world.buildingAt(m)) continue;
+      const w = Math.min(30, s.l * 0.8), h = w * 0.75, y = c.height - 6 - h, k = s.l / 2, at = (d, yy) => [s.a.x + s.dx * d + s.nx * 0.4, yy, s.a.z + s.dz * d + s.nz * 0.4];
+      quad(b.tile(s.a), [at(k - w / 2, y), at(k + w / 2, y), at(k + w / 2, y + h), at(k - w / 2, y + h)], world.slot('mark'));
+    }
+  }
+  if (!b.tiles.size) return;
+  const map = texture(512, 384, g => {
+    g.fillStyle = '#fff'; g.strokeStyle = 'rgba(20,40,60,.55)'; g.lineWidth = 6; g.lineJoin = 'round';
+    for (const p of [[[56, 34], [150, 34], [256, 196], [256, 262]], [[456, 34], [362, 34], [256, 196], [256, 262]], [[186, 34], [232, 34], [256, 84], [280, 34], [326, 34], [256, 150]]]) { g.beginPath(); p.forEach(q => g.lineTo(...q)); g.closePath(); g.stroke(); g.fill(); }
+    g.font = '800 84px "Be Vietnam Pro", "Segoe UI", sans-serif'; g.textAlign = 'center'; g.strokeText('VINFAST', 256, 356, 480); g.fillText('VINFAST', 256, 356, 480);
+  });
+  world.emit(b, new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.2, side: THREE.DoubleSide }));
 }
 
 // Tower names on the walls: large near the roof, small above the entrance.

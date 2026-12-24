@@ -61,8 +61,26 @@ export class World {
   buildingAt(p) { for (const b of this.bGrid.near(p, 0.1)) if (b.base < 3 && inRing(p, b.outer) && !b.holes.some(h => inRing(p, h))) return b; return null; }
   roadNear(p, r = 30) {
     let best = null;
-    for (const s of this.rGrid.near(p, r)) { const c = closestOnSegment(p, s.a, s.b); if (!best || c.d < best.d) best = { d: c.d, road: s.r }; }
+    for (const s of this.rGrid.near(p, r)) { const c = closestOnSegment(p, s.a, s.b); if (!best || c.d < best.d) best = { d: c.d, x: c.x, z: c.z, road: s.r }; }
     return best && best.d <= r ? best : null;
+  }
+
+  // A spot at the edge of the nearest street for a place that is inside a building, so its pin stands on the ground.
+  streetSide(p) {
+    if (!this.buildingAt(p)) return { x: p.x, z: p.z };
+    const r = this.roadNear(p, 70);
+    if (!r) return null;
+    const back = Math.min(r.d, r.road.width / 2 + 1), k = r.d ? back / r.d : 0, at = { x: r.x + (p.x - r.x) * k, z: r.z + (p.z - r.z) * k };
+    return this.buildingAt(at) ? { x: r.x, z: r.z } : at;
+  }
+  // Is a building between the camera and this point?
+  hidden(x, y, z, eye) {
+    const dx = eye.x - x, dz = eye.z - z, far = Math.hypot(dx, dz) || 1, rise = (eye.y - y) / far;
+    for (let d = 3; d < far && y + rise * d < 130; d += 5) {
+      const b = this.buildingAt({ x: x + dx / far * d, z: z + dz / far * d });
+      if (b && b.height > y + rise * d) return true;
+    }
+    return false;
   }
 
   // Neighbourhood of the development, taken from the name of a street close by.

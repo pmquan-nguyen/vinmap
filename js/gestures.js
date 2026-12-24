@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { angleDiff, clamp, lerp } from './geo.js';
 
-const MIN = 45, MAX = 3200, FLAT = 0.02, STEEP = 1.25;
+const MIN = 80, MAX = 3200, FLAT = 0.02, STEEP = 1.25;
 const SLOP = 9, TWIST = 0.16, HOLD = 550, DOUBLE = 300;
 
 export class MapView extends EventTarget {

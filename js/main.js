@@ -42,7 +42,7 @@ async function start() {
 
   // ---------- views ----------
   const view = new MapView(camera, $('stage'), world.bounds);
-  view.addEventListener('change', e => wake((e.detail || 0) + 300));
+  view.addEventListener('change', e => wake((e.detail || 0) + 800));
   view.addEventListener('touch', () => { $('search').blur(); if (s.mode === 'browse' && size() === 'tall') resize('low'); if (s.legend) { s.legend = false; paintLegend(); } wake(); });
   view.addEventListener('tap', () => { if (s.mode === 'browse' && size() === 'mid') resize('low'); });
   view.addEventListener('pick', e => { if (s.mode !== 'nav') choose(e.detail.pick); });
@@ -98,27 +98,28 @@ async function start() {
     // Slide to the middle of the free part of the screen, but never under a finger.
     if (!view.touching || s.view !== 'above') { const k = s.view === 'above' && !calm.matches ? 1 - Math.exp(-dt * 10) : 1; slid.x = lerp(slid.x, shift.x, k); slid.y = lerp(slid.y, shift.y, k); }
     camera.setViewOffset(W, H, s.view === 'above' ? -slid.x : 0, slid.y, W, H);
-    if (s.dest) sign.update(s.dest, s.dest.roof, camera, s.view === 'above', now / 1000, W < H);
+    if (s.dest) sign.update(s.dest.pin || s.dest, s.dest.pinRoof ?? s.dest.roof, camera, s.view === 'above', now / 1000, W < H);
   }
 
   // ---------- text on the map ----------
-  const labels = new Labels($('labels'), d => choose(d));
+  const labels = new Labels($('labels'), d => choose(d), world);
   function buildLabels() {
     const items = [], roof = p => { const b = world.buildingAt(p); return b ? b.height : 0; };
-    for (const p of map.places) { p.roof = roof(p); if (p.inside?.startsWith('Vincom')) continue; items.push({ type: 'place', data: p, x: p.x, z: p.z, y: p.roof + 3, rank: 50 + (p.data_confidence || 0), far: 1500, near: 130, pick: true }); }
+    for (const p of map.places) { p.roof = roof(p); if (p.inside?.startsWith('Vincom')) continue; const at = world.streetSide(p); p.pin = at || { x: p.x, z: p.z }; p.pinRoof = at ? 0 : p.roof;
+      items.push({ type: 'place', data: p, ...p.pin, y: p.pinRoof + 0.5, rank: 50 + (p.data_confidence || 0), far: 1500, near: 130, pick: true }); }
     for (const l of map.landmarks) {
       const site = l.kind === 'construction_site', cluster = l.kind === 'tower_cluster', lake = l.kind === 'lake', crane = site && map.areas.find(a => a.id === l.osm_id)?.crane;
       if (crane) Object.assign(l, crane);
       l.category = 'landmark'; l.roof = crane ? 60 : cluster ? 8 : Math.max(l.building?.height || 0, Number(l.height) || 0, l.model?.[0].part === 'arch' ? l.model[0].height : 0);
       items.push({ type: cluster ? 'zone' : lake ? 'water' : 'landmark', data: l, x: l.x, z: l.z, y: cluster ? 95 : l.roof + (lake ? 0 : 4), rank: cluster ? 78 : lake ? 40 : l.id === 'vinuni-tower' || l.id === 'vincom-mega-mall' ? 90 : site ? 45 : 60,
-        from: cluster ? 600 : 0, far: /^(vinuni-(building|sports|stand|rose|front|amphi|stadium)|vinschool|hai-au-parking)/.test(l.id) ? 1100 : 6000, near: 0, pick: !lake });
+        from: cluster ? 600 : 0, far: /^(vinuni-(building|sports|stand|rose|front|amphi|stadium)|vinschool|hai-au-parking)/.test(l.id) ? 1100 : 6000, near: 0 });
     }
     const seen = new Set(map.landmarks.flatMap(l => [l.name, l.name_en].map(plain))), lakes = new Set(map.landmarks.map(l => l.osm_id));
     for (const b of map.buildings) {
       if (!b.name || seen.has(plain(b.name)) || b.campus && map.landmarks.some(l => l.building?.campus && l.name.match(/Tòa [A-Z]\b/)?.[0] === b.name)) continue;
       seen.add(plain(b.name));
       const d = { id: 'b:' + b.id, name: b.name, name_en: b.name_en, category: 'building', ...b.center, roof: b.height, use: b.use, use_vi: b.use_vi, use_en: b.use_en, rough: b.rough, status: b.status };
-      buildings.push(d); items.push({ type: 'building', data: d, x: d.x, z: d.z, y: b.height + 2, rank: b.use ? 59 : 20 + b.height / 100, far: b.use ? 1100 : 700, near: 0, pick: !!b.use });
+      buildings.push(d); items.push({ type: 'building', data: d, x: d.x, z: d.z, y: b.height + 2, rank: b.use ? 59 : 20 + b.height / 100, far: b.use ? 1100 : 700, near: 0 });
     }
     // Neighbourhood names, placed at the middle of what carries the name.
     const groups = new Map(), join = (n, p) => { if (!groups.has(n)) groups.set(n, []); groups.get(n).push(p); };
@@ -129,7 +130,18 @@ async function start() {
     for (const r of map.roads) if (r.name && !r.walkOnly) for (let i = 1; i < r.pts.length; i++) { const l = dist(r.pts[i - 1], r.pts[i]); if (l > (roads.get(r.name)?.l || 25)) roads.set(r.name, { l, a: r.pts[i - 1], b: r.pts[i] }); }
     for (const [name, { a, b }] of roads) items.push({ type: 'road', data: { name }, x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, y: 0, rank: 10, far: 900 });
     for (const a of map.areas) if (a.name && a.kind === 'water' && !lakes.has(a.id)) { const c = a.outer.reduce((m, p) => ({ x: m.x + p.x / a.outer.length, z: m.z + p.z / a.outer.length }), { x: 0, z: 0 }); items.push({ type: 'water', data: a, ...c, y: 0, rank: 30, far: 3000 }); }
-    labels.set(items);
+    spread(items); labels.set(items);
+  }
+  // Several places at one address share a point. Set their pins side by side.
+  function spread(items) {
+    const pins = items.filter(i => i.type === 'place' && !i.data.pinRoof), done = [];
+    for (const i of pins) {
+      for (let k = 1; k < 40 && done.some(o => Math.hypot(o.x - i.x, o.z - i.z) < 7); k++) {
+        const a = k * 2.4, d = 4 * Math.sqrt(k), p = { x: i.data.pin.x + Math.cos(a) * d, z: i.data.pin.z + Math.sin(a) * d };
+        if (!world.buildingAt(p)) Object.assign(i, p);
+      }
+      i.data.pin = { x: i.x, z: i.z }; done.push(i);
+    }
   }
   const buildings = [];
   buildLabels();
@@ -353,7 +365,7 @@ async function start() {
     renderer.render(scene, camera); paintLegend();
     const clearBoxes = [];
     if (s.dest) { const v = sign.sprite.getWorldPosition(new THREE.Vector3()).project(camera), w = sign.sprite.scale.x / (2 * Math.tan(camera.fov / 2 * RAD) * camera.position.distanceTo(sign.g.position)) * H; if (v.z < 1) { const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H; clearBoxes.push([x - w / 2, y - w * 0.375, x + w / 2, y]); } }
-    labels.update(camera, W, H, s.view === 'above', s.dest, clearBoxes);
+    labels.update(camera, W, H, s.view === 'above', s.dest, clearBoxes, now, view.at.d);
     if (nav.running && now - paintAt > 120) { paintAt = now; paintRide(); }
     // Slow device: draw fewer pixels first, then drop shadows.
     if (!force && dt < 0.1) { frames++; slow = lerp(slow, dt, 0.05); if (frames > 90 && slow > 0.036) { frames = 0; if (quality > 1) { quality = Math.max(1, quality * 0.7); layout(); } else if (world.sun.castShadow) world.sun.castShadow = false; } }

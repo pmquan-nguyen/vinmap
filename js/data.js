@@ -62,7 +62,7 @@ export async function loadMap(onProgress = () => {}) {
   for (const { properties: p, geometry } of landmarks.features) {
     const poly = rings(geometry)[0], at = geometry.type === 'Point' ? toWorld(geometry.coordinates) : poly && centroid(ring(poly[0]));
     if (!at) continue;
-    const m = { ...p, ...at, model: config.models?.[p.id] || null, front: p.id.startsWith('vinuni') ? config.campusFront : undefined };
+    const m = { ...p, ...at, model: config.models?.[p.id] || null, sign: config.signs?.[p.id], front: p.id.startsWith('vinuni') ? config.campusFront : undefined };
     // A stepped building arrives in pieces; its tallest piece carries the model.
     const pieces = p.building_id ? map.buildings.filter(b => b.id === p.building_id || b.whole === p.building_id) : [];
     for (const b of pieces) b.landmark = m;
