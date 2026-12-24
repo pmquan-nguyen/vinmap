@@ -1,0 +1,349 @@
+import * as THREE from 'three';
+import { MapControls } from '../vendor/MapControls.js';
+import { loadMap } from './data.js';
+import { World } from './world.js';
+import { Router } from './route.js';
+import { Navigator } from './nav.js';
+import { RouteLine, Marker, Sign, handlebars } from './overlay.js';
+import { Labels, icon } from './labels.js';
+import { toWorld, dist, clamp, lerp, angleDiff, heading } from './geo.js';
+import { t, nameOf, metres, plain, lang, setLang, store } from './i18n.js';
+
+const $ = id => document.getElementById(id), body = document.body, RAD = Math.PI / 180;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const ARROWS = {
+  left: 'M34 42V24a6 6 0 00-6-6H8M18 7L7 18l11 11', right: 'M14 42V24a6 6 0 016-6h20M30 7l11 11-11 11', slight_left: 'M32 43V29L14 11M13 26V10h16', slight_right: 'M16 43V29l18-18M35 26V10H19',
+  uturn: 'M34 43V18a10 10 0 00-20 0v18M5 27l9 10 9-10', straight: 'M24 43V7M11 20L24 7l13 13', arrive: 'M24 44S9 29 9 18a15 15 0 0130 0c0 11-15 26-15 26zM24 13v10',
+};
+
+async function start() {
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ canvas: $('map'), antialias: true, powerPreference: 'high-performance' }); }
+  catch { return fail('noGl'); }
+  let map;
+  try { map = await loadMap(p => { $('bar').value = p * 0.8; }); }
+  catch (e) { console.error(e); return fail('loadFail'); }
+  await Promise.race([document.fonts.load('800 40px "Be Vietnam Pro"'), new Promise(r => setTimeout(r, 1500))]).catch(() => {});
+
+  const world = new World(map), scene = world.scene;
+  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 9000); scene.add(camera);
+  renderer.shadowMap.enabled = true;
+  let quality = Math.min(devicePixelRatio, 2);
+
+  const config = map.config, begin = toWorld(config.start.at);
+  const nav = new Navigator(world, { ...begin, heading: config.start.heading * RAD });
+  const routers = {}, router = m => routers[m] ??= new Router(map.roads, map.gates, m);
+  const line = new RouteLine(scene), marker = new Marker(scene), sign = new Sign(scene), bars = handlebars();
+  bars.position.set(0, -0.44, -0.78); camera.add(bars);
+
+  const s = { view: 'above', mode: 'browse', vehicle: store.get('vehicle') === 'foot' ? 'foot' : 'motorbike', dest: null, follow: false, cat: 'all', yaw: 0, pitch: 0, routes: {}, voice: store.get('voice') === '1' };
+  let W = 1, H = 1, shift = { x: 0, y: 0 }, awake = 0, flight = null, times = null;
+  const wake = (ms = 600) => { awake = Math.max(awake, performance.now() + ms); };
+
+  // ---------- views ----------
+  const controls = new MapControls(camera, $('map'));
+  Object.assign(controls, { enableDamping: true, dampingFactor: 0.12, minDistance: 40, maxDistance: 3200, maxPolarAngle: 1.36, zoomToCursor: true });
+  controls.addEventListener('start', () => { flight = null; if (s.follow) { s.follow = false; paintTools(); } });
+  controls.addEventListener('change', () => wake());
+
+  function flyTo(target, distance, bearing, tilt = 0.9, ms = 900) {
+    const to = new THREE.Vector3(target.x + -Math.sin(bearing) * Math.sin(tilt) * distance, Math.cos(tilt) * distance, target.z + Math.cos(bearing) * Math.sin(tilt) * distance);
+    const aim = new THREE.Vector3(target.x, 0, target.z);
+    if (!ms || calm.matches) { camera.position.copy(to); controls.target.copy(aim); controls.update(); wake(); return; }
+    flight = { from: camera.position.clone(), aim0: controls.target.clone(), to, aim, t0: performance.now(), ms }; wake(ms + 300);
+  }
+  const bearingNow = () => Math.atan2(controls.target.x - camera.position.x, -(controls.target.z - camera.position.z));
+  function fit(points) {
+    const b = bearingNow(), c = Math.cos(b), n = Math.sin(b);
+    const u = points.map(p => p.x * c + p.z * n), v = points.map(p => -p.x * n + p.z * c);
+    const mid = a => (Math.min(...a) + Math.max(...a)) / 2, span = a => Math.max(...a) - Math.min(...a);
+    const mu = mid(u), mv = mid(v), free = { w: W - 2 * Math.abs(shift.x) - Math.min(190, W * 0.38), h: H - 2 * Math.abs(shift.y) - 170 };
+    const k = 2 * Math.tan(25 * RAD) / H;
+    const d = Math.max(span(u) / (k * Math.max(free.w, 160)), span(v) * 0.85 / (k * Math.max(free.h, 140)), 220) * 1.12;
+    flyTo({ x: mu * c - mv * n, z: mu * n + mv * c }, Math.min(d, 3100), b, 0.72);
+  }
+  function setView(v) {
+    const was = s.view; s.view = v; body.dataset.view = v; s.yaw = s.pitch = 0;
+    controls.enabled = v === 'above'; marker.g.visible = v === 'above'; bars.visible = v === 'drive';
+    bars.scale.setScalar(W < H ? 0.8 : 1); camera.fov = v === 'above' ? 50 : W < H ? 72 : 62;
+    if (v === 'above' && was !== 'above') { flight = null; flyTo(nav.pos, s.mode === 'nav' ? 260 : 420, nav.heading, 0.85, 0); s.follow = s.mode === 'nav'; }
+    if (v !== 'above') $('panel').classList.remove('tall');
+    paint(); wake();
+  }
+
+  function cameraFrame(dt, now) {
+    if (s.view === 'above') {
+      if (flight) {
+        const k = clamp((now - flight.t0) / flight.ms, 0, 1), e = k * k * (3 - 2 * k);
+        camera.position.lerpVectors(flight.from, flight.to, e); controls.target.lerpVectors(flight.aim0, flight.aim, e);
+        if (k === 1) flight = null;
+      } else if (s.follow) {
+        const p = nav.pos, h = nav.heading, back = 125, up = 150, ahead = 45, k = 1 - Math.exp(-dt * 4);
+        camera.position.lerp(new THREE.Vector3(p.x - Math.sin(h) * back, up, p.z + Math.cos(h) * back), k);
+        controls.target.lerp(new THREE.Vector3(p.x + Math.sin(h) * ahead, 0, p.z - Math.cos(h) * ahead), k);
+      }
+      controls.update();
+      if (controls.target.y) { camera.position.y -= controls.target.y; controls.target.y = 0; }
+      const d = camera.position.distanceTo(controls.target);
+      camera.near = Math.max(1, d / 60); world.follow(camera, controls.target, clamp(d * 0.8, 160, 1000));
+      marker.g.position.set(nav.pos.x, 0, nav.pos.z); marker.g.rotation.y = -nav.heading;
+      marker.g.scale.setScalar(Math.max(3, d * 0.021));
+      line.update(now / 1000, Math.max(5, d * 0.0105), nav.running ? nav.at : 0, true);
+    } else {
+      const drive = s.view === 'drive', eye = drive ? 2.1 : 1.75;
+      if (nav.running && !dragging) { const k = Math.exp(-dt * 1.2); s.yaw *= k; s.pitch *= k; }
+      let h = nav.heading + s.yaw;
+      if (nav.arrived && s.dest && dist(nav.pos, s.dest) > 1) { s.turn = angleDiff(0, (s.turn ?? 0) + angleDiff(nav.heading + (s.turn ?? 0), heading(camera.position, s.dest)) * (1 - Math.exp(-dt * 2))); h += s.turn; } else s.turn = 0;
+      const lean = drive ? 0.11 : 0.06;
+      camera.position.set(nav.pos.x - Math.sin(nav.heading) * (drive ? 0.6 : 0), eye, nav.pos.z + Math.cos(nav.heading) * (drive ? 0.6 : 0));
+      camera.rotation.set(-lean + s.pitch, -h, 0, 'YXZ');
+      camera.near = 0.1;
+      world.follow(camera, { x: nav.pos.x + Math.sin(h) * 90, z: nav.pos.z - Math.cos(h) * 90 }, 170);
+      line.update(now / 1000, drive ? 1.8 : 1.1, nav.running ? nav.at - 1 : 0, false);
+    }
+    camera.aspect = W / H;
+    camera.setViewOffset(W, H, s.view === 'above' ? -shift.x : 0, shift.y, W, H);
+    if (s.dest) sign.update(s.dest, s.dest.roof, camera, s.view === 'above', now / 1000, W < H);
+  }
+
+  // ---------- text on the map ----------
+  const labels = new Labels($('labels'), d => choose(d));
+  function buildLabels() {
+    const items = [], roof = p => { const b = world.buildingAt(p); return b ? b.height : 0; };
+    for (const p of map.places) { p.roof = roof(p); if (p.inside?.startsWith('Vincom')) continue; items.push({ type: 'place', data: p, x: p.x, z: p.z, y: p.roof + 3, rank: 50 + (p.data_confidence || 0), far: 1500, near: 130, pick: true }); }
+    for (const l of map.landmarks) { l.category = 'landmark'; l.roof = Math.max(l.building?.height || 0, Number(l.height) || 0); items.push({ type: 'landmark', data: l, x: l.x, z: l.z, y: l.roof + 4, rank: 80, far: 6000, near: 0, pick: true }); }
+    const seen = new Set(map.landmarks.map(l => plain(l.name)));
+    for (const b of map.buildings) {
+      if (!b.name || seen.has(plain(b.name))) continue;
+      seen.add(plain(b.name));
+      const d = { id: 'b:' + b.id, name: b.name, name_en: b.name_en, category: 'building', ...b.center, roof: b.height };
+      buildings.push(d); items.push({ type: 'building', data: d, x: d.x, z: d.z, y: b.height + 2, rank: 20 + b.height / 100, far: 700, near: 0, pick: false });
+    }
+    const roads = new Map();
+    for (const r of map.roads) if (r.name && !r.walkOnly) for (let i = 1; i < r.pts.length; i++) { const l = dist(r.pts[i - 1], r.pts[i]); if (l > (roads.get(r.name)?.l || 25)) roads.set(r.name, { l, a: r.pts[i - 1], b: r.pts[i] }); }
+    for (const [name, { a, b }] of roads) items.push({ type: 'road', data: { name }, x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, y: 0, rank: 10, far: 900 });
+    for (const a of map.areas) if (a.name && a.kind === 'water') { const c = a.outer.reduce((m, p) => ({ x: m.x + p.x / a.outer.length, z: m.z + p.z / a.outer.length }), { x: 0, z: 0 }); items.push({ type: 'water', data: a, ...c, y: 0, rank: 30, far: 3000 }); }
+    labels.set(items);
+  }
+  const buildings = [];
+  buildLabels();
+
+  // ---------- list and place card ----------
+  const clock = secs => Math.max(1, Math.round(secs / 60)) + ' ' + t('min');
+  function refreshTimes() {
+    const r = router(s.vehicle).timesTo(nav.pos, map.places);
+    times = new Map(map.places.map((p, i) => [p, r[i]]));
+  }
+  function paintList() {
+    const q = plain($('search').value.trim()), cats = ['all', ...new Set(map.places.map(p => p.category))];
+    $('chips').replaceChildren(...(map.places.length ? cats : []).map(c => { const b = document.createElement('button'); b.textContent = t(c); b.setAttribute('aria-pressed', c === s.cat); b.onclick = () => { s.cat = c; paintList(); }; return b; }));
+    if (!times) refreshTimes();
+    const hit = p => q.split(/\s+/).every(w => plain([p.name, p.name_en, p.cuisine, p.address, p.inside, t(p.category)].join(' ')).includes(w));
+    const food = map.places.filter(p => (s.cat === 'all' || p.category === s.cat) && hit(p));
+    const named = p => q && plain(nameOf(p)).includes(q) ? 0 : 1;
+    food.sort((a, b) => named(a) - named(b) || (times.get(a) ?? 1e9) - (times.get(b) ?? 1e9));
+    const other = q && s.cat === 'all' ? [...map.landmarks, ...buildings].filter(hit).slice(0, 12) : [];
+    $('rows').replaceChildren(...[...food.slice(0, 80), ...other].map(p => {
+      const b = document.createElement('button'), box = document.createElement('div'), n = document.createElement('b'), d = document.createElement('small');
+      b.className = 'row' + (map.places.includes(p) ? '' : ' other'); b.innerHTML = icon(p.category);
+      n.textContent = nameOf(p); d.textContent = [t(p.category), p.address].filter(Boolean).join(', '); box.append(n, d); b.append(box);
+      if (times.get(p) != null) { const e = document.createElement('em'); e.textContent = clock(times.get(p)); b.append(e); }
+      b.onclick = () => choose(p); return b;
+    }));
+    if (!food.length && !other.length) { const e = document.createElement('p'); e.className = 'empty'; e.textContent = t(map.places.length || q ? 'none' : 'noPlaces'); $('rows').append(e); }
+  }
+  function plan() {
+    s.routes = { motorbike: router('motorbike').route(nav.pos, s.dest), foot: router('foot').route(nav.pos, s.dest) };
+    if (!s.routes[s.vehicle]) { const o = s.vehicle === 'foot' ? 'motorbike' : 'foot'; if (s.routes[o]) s.vehicle = o; }
+    useRoute(s.routes[s.vehicle]);
+  }
+  function useRoute(r) { nav.setRoute(r); line.set(r); wake(); }
+  function choose(p) {
+    if (s.mode === 'nav') return;
+    s.dest = p; s.mode = 'preview'; $('search').blur(); $('panel').classList.remove('tall');
+    sign.g.visible = true;
+    if (s.view !== 'above') setView('above');
+    plan(); paint(); overview();
+  }
+  function overview() { const r = nav.route; fit([nav.pos, s.dest, ...(r ? r.pts : [])]); }
+  function clear() { s.mode = 'browse'; s.dest = null; sign.g.visible = false; useRoute(null); s.follow = false; times = null; paint(); }
+  function paintCard() {
+    const p = s.dest, card = $('card'), r = nav.route, el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+    const head = el('div', 'head'), box = el('div'), x = el('button', 'x'); x.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg>'; x.setAttribute('aria-label', t('close')); x.onclick = clear;
+    box.append(el('h1', '', nameOf(p)), el('small', '', [t(p.category), p.cuisine].filter(Boolean).join(', ').replaceAll(';', ', ').replaceAll('_', ' '))); head.append(box, x);
+    const modes = el('div', 'modes'); modes.setAttribute('role', 'radiogroup');
+    for (const m of ['motorbike', 'foot']) {
+      const q = s.routes[m], b = el('button'); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', m === s.vehicle); b.disabled = !q;
+      b.append(el('b', '', q ? clock(q.seconds) : '–'), `${t(m)}${q ? ', ' + metres(q.length) : ''}`);
+      b.onclick = () => { s.vehicle = m; store.set('vehicle', m); useRoute(q); paint(); overview(); }; modes.append(b);
+    }
+    const go = el('div', 'go'), a = el('button', 'main', t('start')), c = el('button', 'alt', t('sim')); a.id = 'startGps'; c.id = 'startSim';
+    a.onclick = () => launch('gps'); c.onclick = () => launch('sim'); a.disabled = c.disabled = !r; go.append(a, c);
+    const info = el('dl');
+    for (const [k, v] of [['address', p.address], ['floor', p.floor], ['hours', p.opening_hours], ['phone', p.phone]]) if (v) { const d = el('div'); d.append(el('dt', '', t(k)), el('dd', '', v)); info.append(d); }
+    card.replaceChildren(head, modes, go);
+    if (!r) card.append(el('p', 'note', t('noRoute')));
+    else if (r.gate) card.append(el('p', 'note', t('gate')));
+    if (p.location_confidence === 'approximate') card.append(el('p', 'note', t('approx') + (p.location_note ? `. ${p.location_note}` : '')));
+    card.append(info);
+  }
+
+  // ---------- navigation ----------
+  function launch(source) {
+    if (source === 'gps') {
+      s.pending = !nav.fix; nav.startGps();
+      if (!nav.fix) return toast(t('gpsWait'), 20000);
+      if (nav.fix.away > 400) return toast(t('gpsFar', metres(nav.fix.away)), 7000);
+      plan(); if (!nav.route) return paint();
+    }
+    s.pending = false; s.mode = 'nav'; s.said = null; nav.rate = 1; nav.go(source);
+    setView(s.vehicle === 'foot' ? 'walk' : 'drive'); lock(true);
+  }
+  function finish() { nav.stop(); lock(false); if (s.view !== 'above') setView('above'); s.follow = false; clear(); flyTo(nav.pos, 420, nav.heading, 0.85, 0); }
+  let screenLock = null;
+  async function lock(on) { try { if (on) screenLock = await navigator.wakeLock?.request('screen'); else { await screenLock?.release(); screenLock = null; } } catch { /* not allowed here */ } }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { wake(); if (nav.running) lock(true); } });
+
+  nav.addEventListener('gpsfix', e => {
+    wake(1500); $('gps').setAttribute('aria-pressed', 'true');
+    if (s.pending) launch('gps');
+    else if (!s.located) { s.located = true; if (!$('toast').hidden) $('toast').hidden = true; if (s.mode !== 'nav') { times = null; if (s.dest) { plan(); overview(); } else flyTo(nav.fix, 420, bearingNow()); paint(); } }
+    if (e.detail.accuracy > 45 && performance.now() - (s.weak || -1e9) > 30000) { s.weak = performance.now(); toast(t('gpsWeak', Math.round(e.detail.accuracy))); }
+  });
+  nav.addEventListener('gpsfar', e => { if (nav.source !== 'sim') toast(t('gpsFar', metres(e.detail)), 7000); s.pending = false; nav.stopGps(); paintTools(); });
+  nav.addEventListener('gpswait', () => toast(t('gpsWait'), 5000));
+  nav.addEventListener('gpserror', () => { s.pending = false; toast(t('gpsDenied'), 8000); paintTools(); });
+  nav.addEventListener('offroute', () => {
+    const r = router(s.vehicle).route(nav.pos, s.dest);
+    if (r) { nav.setRoute(r); line.set(r); s.said = null; nav.applyFix(nav.fix); toast(t('rerouted')); }
+  });
+  nav.addEventListener('arrived', () => { speak(t('arrived')); paintRide(); });
+
+  function speak(text) {
+    if (!s.voice || !window.speechSynthesis) return;
+    const u = new SpeechSynthesisUtterance(text); u.lang = lang === 'vi' ? 'vi-VN' : 'en-US'; speechSynthesis.cancel(); speechSynthesis.speak(u);
+  }
+  function paintRide() {
+    if (s.mode !== 'nav') return;
+    const r = nav.route, step = r.next(nav.at), gap = step.at - nav.at, here = nav.arrived, far = gap > 400 && step.kind !== 'arrive';
+    const act = t(step.kind) + (step.kind !== 'arrive' && step.road ? ' ' + t('onto', step.road) : '');
+    $('turn').classList.toggle('here', here);
+    $('arrow').firstElementChild.setAttribute('d', ARROWS[here ? 'arrive' : far ? 'straight' : step.kind]);
+    set($('turnDist'), here ? nameOf(s.dest) : metres(gap));
+    set($('turnText'), here ? (r.lastLeg > 8 ? t('walkLast', metres(r.lastLeg)) : t('arrived')) : step.kind === 'arrive' ? nameOf(s.dest) : act);
+    $('turnDist').style.fontSize = here ? '24px' : '';
+    set($('speed').firstElementChild, String(Math.round(nav.speed * 3.6)));
+    const secs = r.seconds * nav.left / r.length;
+    set($('eta').firstElementChild, here ? metres(r.length) : `${clock(secs)} · ${metres(nav.left)}`);
+    set($('eta').lastElementChild, here ? s.dest.address || '' : t('arriveAt', new Date(Date.now() + secs * 1000).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })));
+    set($('end'), t(here ? 'done' : 'end')); $('rate').hidden = nav.source !== 'sim' || here; set($('rate'), nav.rate + '×');
+    if (!here) for (const at of s.vehicle === 'foot' ? [12] : [30, 150]) {
+      const id = step.at + '@' + at;
+      if (gap < at && gap > at * 0.4 && !(s.said ??= new Set()).has(id)) { s.said.add(id); speak(at > 40 ? t('inM', metres(gap), act) : act); break; }
+    }
+  }
+  const set = (el, v) => { if (el.textContent !== v) el.textContent = v; };
+
+  // ---------- controls ----------
+  let toastTimer;
+  function toast(text, ms = 3500) { $('toast').textContent = text; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, ms); }
+  function paintTools() {
+    $('recenter').hidden = !(s.view === 'above' && s.mode === 'nav' && !s.follow); $('voice').hidden = s.mode !== 'nav' || !window.speechSynthesis;
+    $('gps').hidden = s.mode === 'nav'; $('gps').setAttribute('aria-pressed', nav.watch != null); $('voice').setAttribute('aria-pressed', s.voice);
+    for (const b of $('views').children) b.setAttribute('aria-checked', b.dataset.v === s.view);
+  }
+  function paint() {
+    body.dataset.mode = s.mode; document.documentElement.lang = lang; document.title = t('title');
+    $('search').placeholder = t('search'); $('search').setAttribute('aria-label', t('search')); $('lang').textContent = t('lang'); $('nearby').textContent = t('nearby');
+    for (const b of $('views').children) b.textContent = t(b.dataset.v);
+    $('gps').setAttribute('aria-label', t(nav.watch != null ? 'gpsStop' : 'gps')); $('gps').title = t('gps'); $('voice').setAttribute('aria-label', t('voice')); $('recenter').lastElementChild.textContent = t('recenter');
+    $('speed').lastElementChild.textContent = t('kmh'); $('rate').setAttribute('aria-label', t('speed')); $('credit').textContent = config.credit;
+    const on = s.mode === 'nav';
+    $('top').hidden = $('panel').hidden = on; $('turn').hidden = $('ride').hidden = !on;
+    $('list').hidden = s.mode !== 'browse'; $('card').hidden = s.mode !== 'preview'; $('grip').hidden = s.mode !== 'browse';
+    if (s.mode === 'browse') paintList(); if (s.mode === 'preview') paintCard();
+    paintTools(); paintRide(); layout();
+  }
+  function layout() {
+    W = innerWidth; H = innerHeight;
+    const wide = W >= 760, dock = s.mode === 'nav' ? $('ride') : $('panel'), h = dock.offsetHeight;
+    const low = wide && s.mode !== 'nav' ? 24 : h ? h + (wide ? 14 : 0) : 22;
+    body.style.setProperty('--dock', low + 'px'); body.style.setProperty('--topdock', (s.mode === 'nav' ? $('turn').offsetHeight + 22 : 74) + 'px');
+    shift = { x: wide && s.mode !== 'nav' && s.view === 'above' ? 190 : 0, y: !wide && !$('panel').classList.contains('tall') ? Math.max(0, low / 2 - 30) : s.view === 'drive' ? 40 : 0 };
+    renderer.setPixelRatio(quality); renderer.setSize(W, H, false); wake();
+  }
+  new ResizeObserver(layout).observe(body);
+  $('search').oninput = () => { if (s.mode === 'browse') paintList(); };
+  $('search').onfocus = () => { if (s.mode === 'preview') clear(); $('panel').classList.add('tall'); layout(); };
+  $('search').onkeydown = e => { if (e.key === 'Escape') { $('search').value = ''; $('search').blur(); $('panel').classList.remove('tall'); paint(); } if (e.key === 'Enter') $('rows').querySelector('.row')?.click(); };
+  $('grip').onclick = () => { $('panel').classList.toggle('tall'); layout(); };
+  $('lang').onclick = () => { setLang(lang === 'vi' ? 'en' : 'vi'); labels.refresh(); sign.key = null; paint(); };
+  $('views').onclick = e => { const v = e.target.dataset.v; if (v) setView(v); };
+  $('gps').onclick = () => { if (nav.watch != null) { nav.stopGps(); s.located = false; paintTools(); } else { toast(t('gpsWait'), 20000); nav.startGps(); } };
+  $('recenter').onclick = () => { s.follow = true; flight = null; paintTools(); wake(); };
+  $('voice').onclick = () => { s.voice = !s.voice; store.set('voice', s.voice ? '1' : '0'); paintTools(); if (s.voice) speak(t('voice')); };
+  $('rate').onclick = () => { nav.rate = { 1: 2, 2: 4, 4: 1 }[nav.rate]; paintRide(); };
+  $('end').onclick = finish;
+
+  // Drag to look around in the street views; tap the ground from above to set the start.
+  let dragging = null, tap = null;
+  const cv = $('map');
+  cv.addEventListener('pointerdown', e => { tap = { x: e.clientX, y: e.clientY, t: performance.now() }; if (s.view !== 'above') { dragging = { id: e.pointerId, x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); } $('search').blur(); if ($('panel').classList.contains('tall')) { $('panel').classList.remove('tall'); layout(); } });
+  cv.addEventListener('pointermove', e => {
+    if (!dragging || e.pointerId !== dragging.id) return;
+    const dx = (e.clientX - dragging.x) * 0.004, dy = (e.clientY - dragging.y) * 0.003; dragging.x = e.clientX; dragging.y = e.clientY;
+    if (nav.running) s.yaw = clamp(s.yaw - dx, -2.6, 2.6); else nav.heading -= dx;
+    s.pitch = clamp(s.pitch + dy, -0.6, 0.9); wake();
+  });
+  for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => {
+    dragging = null;
+    if (n !== 'pointerup' || !tap || s.view !== 'above' || s.mode === 'nav' || nav.source === 'gps') return;
+    if (Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 6 || performance.now() - tap.t > 450) return;
+    const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(e.clientX / W * 2 - 1, 1 - e.clientY / H * 2), camera);
+    const p = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3()), b = world.bounds;
+    if (!p || p.x < b.x0 || p.x > b.x1 || p.z < b.z0 || p.z > b.z1) return;
+    nav.pos = { x: p.x, z: p.z }; times = null; toast(t('moved')); if (s.dest) plan(); paint();
+  });
+  const keys = new Set(), KEY = { ArrowUp: 'f', KeyW: 'f', ArrowDown: 'b', KeyS: 'b', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' };
+  addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || s.view === 'above' || !KEY[e.code]) return; keys.add(KEY[e.code]); e.preventDefault(); wake(); });
+  addEventListener('keyup', e => keys.delete(KEY[e.code])); addEventListener('blur', () => keys.clear());
+  const stick = { x: 0, y: 0 }, knob = $('stick').firstElementChild;
+  const tilt = e => { const r = $('stick').getBoundingClientRect(); let x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1; const l = Math.max(1, Math.hypot(x, y)); stick.x = x / l; stick.y = y / l; knob.style.transform = `translate(${stick.x * 32}px,${stick.y * 32}px)`; wake(); };
+  $('stick').onpointerdown = e => { $('stick').setPointerCapture(e.pointerId); tilt(e); };
+  $('stick').onpointermove = e => { if ($('stick').hasPointerCapture(e.pointerId)) tilt(e); };
+  $('stick').onpointerup = $('stick').onpointercancel = () => { stick.x = stick.y = 0; knob.style.transform = ''; };
+
+  // Day or night follows the theme of the device or the page.
+  const dark = matchMedia('(prefers-color-scheme: dark)');
+  let night = null;
+  const theme = () => { const want = document.documentElement.dataset.theme, n = want ? want === 'dark' : dark.matches; if (n !== night) { night = n; world.setNight(n); wake(); } };
+  dark.addEventListener('change', theme); new MutationObserver(theme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); theme();
+
+  // ---------- main loop ----------
+  let last = performance.now(), frames = 0, slow = 0, paintAt = 0;
+  function frame(now, force) {
+    const dt = Math.min((now - last) / 1000, 0.1); last = now;
+    const f = clamp((keys.has('f') ? 1 : 0) - (keys.has('b') ? 0.5 : 0) - stick.y, -0.5, 1), turn = clamp((keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0) + stick.x, -1, 1);
+    const walking = s.view !== 'above' && s.mode === 'browse' && (f || turn || nav.speed);
+    if (walking) { nav.move(dt, f, turn, s.view === 'drive' ? 9 : 2.6); times = null; }
+    if (!force && !nav.running && !walking && nav.source !== 'gps' && now > awake) return;
+    nav.update(dt);
+    if (s.dest) sign.text(nameOf(s.dest), metres(nav.running ? nav.left + nav.route.lastLeg : nav.route ? nav.route.length + nav.route.lastLeg : dist(nav.pos, s.dest)));
+    cameraFrame(dt, now); renderer.render(scene, camera);
+    const clearBoxes = [];
+    if (s.dest) { const v = sign.sprite.getWorldPosition(new THREE.Vector3()).project(camera), w = sign.sprite.scale.x / (2 * Math.tan(camera.fov / 2 * RAD) * camera.position.distanceTo(sign.g.position)) * H; if (v.z < 1) { const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H; clearBoxes.push([x - w / 2, y - w * 0.375, x + w / 2, y]); } }
+    labels.update(camera, W, H, s.view === 'above', s.dest, clearBoxes);
+    if (nav.running && now - paintAt > 120) { paintAt = now; paintRide(); }
+    // Slow device: draw fewer pixels first, then drop shadows.
+    if (!force && dt < 0.1) { frames++; slow = lerp(slow, dt, 0.05); if (frames > 90 && slow > 0.036) { frames = 0; if (quality > 1) { quality = Math.max(1, quality * 0.7); layout(); } else if (world.sun.castShadow) world.sun.castShadow = false; } }
+  }
+  const home = toWorld(config.home.at);
+  paint(); setView('above'); flyTo(home, config.home.distance * (W < H ? 1.35 : 1), config.home.bearing * RAD, 0.95, 0); wake(3000);
+  if (new URLSearchParams(location.search).has('test')) window.app = { frame, nav, s, map, choose, setView, launch, finish, world, camera, router, flyTo, renderer };
+  else renderer.setAnimationLoop(n => frame(n));
+  frame(performance.now(), true);
+  $('load').remove();
+}
+function fail(key) { $('bar').hidden = true; $('loadText').textContent = t(key); }
+$('load').firstElementChild.textContent = t('title');
+start().catch(e => { console.error(e); fail('loadFail'); });

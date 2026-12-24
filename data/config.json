@@ -1,0 +1,78 @@
+{
+  "origin": [
+    105.945,
+    20.99
+  ],
+  "start": {
+    "at": [
+      105.94475,
+      20.98985
+    ],
+    "heading": 60
+  },
+  "home": {
+    "at": [
+      105.9455,
+      20.9893
+    ],
+    "distance": 620,
+    "bearing": 28
+  },
+  "campusFront": 211.8,
+  "credit": "© OpenStreetMap contributors, Overture Maps Foundation",
+  "models": {
+    "vinuni-tower": [
+      {
+        "part": "sphere",
+        "width": 3.4,
+        "base": 107,
+        "color": "gold"
+      },
+      {
+        "part": "columns",
+        "width": 32,
+        "ahead": 37,
+        "height": 9.5,
+        "depth": 5,
+        "count": 8
+      },
+      {
+        "part": "avenue",
+        "from": 62,
+        "to": 128,
+        "gap": 22,
+        "count": 6
+      }
+    ],
+    "vinuni-auditorium": [
+      {
+        "part": "columns",
+        "width": 44,
+        "ahead": 38,
+        "height": 10,
+        "depth": 5,
+        "count": 8
+      }
+    ],
+    "vinuni-fountain": [
+      {
+        "part": "statue",
+        "scale": 1.9
+      }
+    ],
+    "earth-sculpture": [
+      {
+        "part": "box",
+        "width": 4,
+        "height": 1.2,
+        "base": 0
+      },
+      {
+        "part": "sphere",
+        "width": 6,
+        "base": 1.2,
+        "color": "roof"
+      }
+    ]
+  }
+}

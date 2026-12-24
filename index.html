@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ocean Park food map</title>
+<meta name="claude:search" content="A 3D street map of Ocean Park 1 and VinUniversity for finding food and getting there. Pick a place, see the quickest road, then follow a blue line on the street from above, on foot or from a scooter seat, with live GPS or a simulated ride. Also known as a 3D navigation app or first-person driving map.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#4aa8dc">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+</head>
+<body data-view="above" data-mode="browse">
+<canvas id="map" tabindex="0" aria-label="3D map"></canvas>
+<div id="labels"></div>
+
+<header id="top">
+  <label id="searchbox"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg><input id="search" type="search" autocomplete="off" enterkeyhint="search"></label>
+  <button id="lang"></button>
+</header>
+
+<section id="panel" aria-live="polite">
+  <button id="grip" aria-label="Expand"></button>
+  <div id="list"><h1 id="nearby"></h1><div id="chips"></div><div id="rows"></div></div>
+  <div id="card" hidden></div>
+</section>
+
+<section id="turn" hidden aria-live="assertive"><svg id="arrow" viewBox="0 0 48 48"><path/></svg><div><b id="turnDist"></b><span id="turnText"></span></div></section>
+
+<div id="tools">
+  <button id="recenter" hidden><svg viewBox="0 0 24 24"><path d="M12 3l7 17-7-4-7 4z"/></svg><span></span></button>
+  <button id="voice" hidden aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h4l5 4v-13l-5 4zM16.5 9a4.5 4.5 0 010 6M19 6.5a8 8 0 010 11"/></svg></button>
+  <button id="gps" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.8" class="dot"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+</div>
+<div id="views" role="radiogroup">
+  <button data-v="above" role="radio"></button><button data-v="walk" role="radio"></button><button data-v="drive" role="radio"></button>
+</div>
+<div id="stick" aria-hidden="true"><i></i></div>
+
+<section id="ride" hidden>
+  <div id="speed"><b>0</b><span></span></div>
+  <div id="eta"><b></b><span></span></div>
+  <button id="rate" hidden></button>
+  <button id="end"></button>
+</section>
+
+<div id="toast" role="status" hidden></div>
+<a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"></a>
+<div id="load"><b>Ocean Park food map</b><progress id="bar" max="1" value="0.03"></progress><p id="loadText"></p></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
