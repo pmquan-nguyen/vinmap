@@ -26,13 +26,14 @@ export class Labels {
     const s = document.createElement('span'); s.textContent = short(nameOf(it.data)); el.append(s);
     const use = useOf(it.data);
     if (use) { const u = document.createElement('small'); u.className = 'use ' + it.data.use; u.textContent = use; s.append(u); }
-    if (it.pick) { el.tabIndex = -1; el.onclick = () => this.onPick(it.data); }
+    // Taps come through the map's own gestures. A click without one is a screen reader.
+    if (it.pick) { el.tabIndex = -1; el.pick = it.data; el.onclick = e => { if (!e.detail) this.onPick(it.data); }; }
     this.root.append(el); it.w = el.offsetWidth; it.h = el.offsetHeight; it.el = el;
   }
   update(camera, w, h, above, skip, clear) {
     const boxes = [...clear], max = above ? (w < 700 ? 16 : 34) : 9, cam = camera.position; let shown = 0;
     for (const it of this.items) {
-      let ok = shown < max && it.data !== skip;
+      let ok = shown < max && it.data !== skip && !(this.only && it.type === 'place' && it.data.category !== this.only);
       if (ok) {
         const d = Math.hypot(cam.x - it.x, cam.z - it.z, cam.y);
         ok = above ? d < it.far && d > (it.from || 0) : it.near && d < it.near && d > 5;

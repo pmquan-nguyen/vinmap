@@ -189,7 +189,7 @@ export function buildBuildings(world) {
   for (const m of map.landmarks) if (m.model && !m.building) {
     custom(m.id, m);
     const at = m.model[0].open ? clear(m, m.model[0].open) : m;
-    m.stand = at; world.keepClear.push({ x: at.x, z: at.z, r: 14 });
+    m.stand = at;
     decorate(solid.tile(at), { center: at, height: 0 }, m, { wall: slot('lm' + m.id + 'w'), top: slot('lm' + m.id + 'r'), slot });
   }
   for (const k in B) world.emit(B[k], mats[k], { cast: true });

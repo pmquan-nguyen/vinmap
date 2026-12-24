@@ -34,6 +34,8 @@ def main(src, out):
             props = {k: v for k, v in f['properties'].items() if k in keep.split() and v not in (None, '', False)}
             if props.get('construction') and name == 'roads':
                 continue
+            if props.get('kind') == 'tree':
+                continue  # the map shows no trees
             geometry = {'type': f['geometry']['type'], 'coordinates': shorten(f['geometry']['coordinates'])}
             rows.append(json.dumps({'type': 'Feature', 'properties': props, 'geometry': geometry}, ensure_ascii=False, separators=(',', ':')))
         text = '{"type":"FeatureCollection","features":[\n' + ',\n'.join(rows) + '\n]}\n'

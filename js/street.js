@@ -1,4 +1,4 @@
-// Things around the buildings: sports courts, bus shelters, building-site cranes, palms.
+// Things around the buildings: sports courts, bus shelters, building-site cranes.
 import * as THREE from 'three';
 import { Bucket, vert, quad, flatPolygon, box } from './shapes.js';
 
@@ -63,17 +63,4 @@ export function buildStreet(world) {
     a.crane = p;
   }
   world.emit(b, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { cast: true });
-}
-
-export function palmGeometry() {
-  const pos = [], col = [], tri = (c, ...p) => { for (const q of p) { pos.push(...q); col.push(...c); } }, H = 7;
-  const bark = new THREE.Color(0x9b7a55), leaf = new THREE.Color(0x4f9a45), tip = new THREE.Color(0x79b851), C = c => [c.r, c.g, c.b];
-  for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283, b = (i + 1) / 5 * 6.283, P = (q, r, y) => [Math.cos(q) * r, y, Math.sin(q) * r]; tri(C(bark), P(a, 0.24, 0), P(a, 0.14, H), P(b, 0.14, H)); tri(C(bark), P(a, 0.24, 0), P(b, 0.14, H), P(b, 0.24, 0)); }
-  for (let i = 0; i < 9; i++) {
-    const a = i / 9 * 6.283, c = Math.cos(a), s = Math.sin(a), up = i % 2 ? 0.9 : 0.35, P = (r, y, w) => [c * r - s * w, H + y, s * r + c * w];
-    tri(C(leaf), P(0, 0, 0), P(1.7, up, -0.5), P(1.7, up, 0.5)); tri(C(tip), P(1.7, up, -0.5), P(3.5, up - 1.5, 0), P(1.7, up, 0.5));
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
-  return g;
 }

@@ -25,7 +25,7 @@ export async function loadMap(onProgress = () => {}) {
   const [roads, buildings, areas, places, landmarks] = await Promise.all(['roads', 'buildings', 'areas', 'places', 'landmarks'].map(get));
   setOrigin(...config.origin);
 
-  const map = { config, roads: [], buildings: [], areas: [], trees: [], gates: [], stops: [], places: [], landmarks: [] };
+  const map = { config, roads: [], buildings: [], areas: [], gates: [], stops: [], places: [], landmarks: [] };
 
   for (const { properties: p, geometry } of roads.features)
     for (const l of lines(geometry)) {
@@ -51,7 +51,6 @@ export async function loadMap(onProgress = () => {}) {
   for (const { properties: p, geometry } of areas.features) {
     if (geometry?.type === 'Point') {
       const at = toWorld(geometry.coordinates);
-      if (p.kind === 'tree') map.trees.push(at);
       if (p.kind === 'bus_stop') map.stops.push({ ...at, name: p.name || '' });
       if (p.kind === 'gate') map.gates.push({ ...at, access: p.access, foot: p.foot, on_road: p.on_road });
     }

@@ -1,15 +1,15 @@
 // Builds the 3D scene from the loaded map.
 import * as THREE from 'three';
-import { Grid, inRing, closestOnSegment, dist, rng } from './geo.js';
+import { Grid, inRing, closestOnSegment, dist } from './geo.js';
 import { Bucket, TILE, vert, flatPolygon, ribbon } from './shapes.js';
 import { buildBuildings } from './buildings.js';
-import { drawCourts, buildStreet, palmGeometry } from './street.js';
+import { drawCourts, buildStreet } from './street.js';
 
 export const DAY = {
   skyTop: 0x4aa8dc, skyLow: 0xdff1f4, ground: 0xe9e2d0, road: 0x79828e, roadEdge: 0xf6f3ea, walk: 0xd9c7a8, mark: 0xffffff, gold: 0xf2b632,
   water: 0x35b6c4, grass: 0x9ecb6b, park: 0x8fc263, wood: 0x74ad55, sand: 0xf6e3b0, pitch: 0x5fae6b, parking: 0xb9bdc2, plaza: 0xeed9bd, pool: 0x5fd3e6, campus: 0xe9e4cd, construction: 0xe3c9a4, cemetery: 0xcfd3b8, stadium: 0xd98f6a, fountain: 0x8fe0ee,
   walls: [0xfff6e6, 0xf7e3cc, 0xf3efe7, 0xe9d3ba, 0xfbead6, 0xe5e3dc], roofs: [0xd9774f, 0xc96a4a, 0xb9c0c6, 0xe0a070], flatRoof: 0xd8d3c8,
-  leaf: 0x5c9e47, trunk: 0x8a6a4a, sun: 0xfff1d6, sunPower: 2.35, fill: 0xdcefff, bounce: 0xe0d2b4, fillPower: 1.85, lit: 0,
+  trunk: 0x8a6a4a, sun: 0xfff1d6, sunPower: 2.35, fill: 0xdcefff, bounce: 0xe0d2b4, fillPower: 1.85, lit: 0,
   villaRed: 0xcf6a45, villaSlate: 0x6f8797, villaClay: 0xb9674f, villaSand: 0xd9a066, villaTeal: 0x6d9a94, cream: 0xfff3df, white: 0xfbfaf5, stone: 0xe4d6c0, blush: 0xf4dccb,
   tower1: 0xf4efe6, tower2: 0xeee3d3, tower3: 0xe2e6e8, tower4: 0xf6ead9, accentBlue: 0x7fa9bf, accentClay: 0xc98a68, accentSlate: 0x7c8894, accentGold: 0xd6b27a, podium: 0xcfc6b8, slab: 0xf7f4ee, plant: 0xbfc4c6,
   awn0: 0xd8463a, awn1: 0x2f8f6b, awn2: 0x2f6fb0, awn3: 0xe9b23c, awn4: 0xf2efe8, awn5: 0x8c5a3c, crane: 0xf0b429, screen: 0x2c4f9e,
@@ -20,24 +20,23 @@ export const NIGHT = {
   skyTop: 0x0b1a33, skyLow: 0x2c4465, ground: 0x2c3442, road: 0x4a5464, roadEdge: 0x77818f, walk: 0x4d4c50, mark: 0xc9d2dd, gold: 0xd9a441,
   water: 0x14495f, grass: 0x2f4d3a, park: 0x2b4a37, wood: 0x25412f, sand: 0x57523f, pitch: 0x2b5a45, parking: 0x414a58, plaza: 0x4b4844, pool: 0x1f6e85, campus: 0x343f43, construction: 0x484038, cemetery: 0x353d3c, stadium: 0x5c433c, fountain: 0x2b7f96,
   walls: [0x7d8493, 0x777c8a, 0x838996, 0x6f7583, 0x80838d, 0x747b8a], roofs: [0x6e4a42, 0x654440, 0x59616d, 0x70574c], flatRoof: 0x565e6b,
-  leaf: 0x35583c, trunk: 0x40372f, sun: 0xaec6ff, sunPower: 1.1, fill: 0x8fb0e8, bounce: 0x39404d, fillPower: 1.5, lit: 1,
+  trunk: 0x40372f, sun: 0xaec6ff, sunPower: 1.1, fill: 0x8fb0e8, bounce: 0x39404d, fillPower: 1.5, lit: 1,
   villaRed: 0x623c38, villaSlate: 0x3a4961, villaClay: 0x593b3d, villaSand: 0x675449, villaTeal: 0x395160, cream: 0x777885, white: 0x757c90, stone: 0x6b6c76, blush: 0x726e7b,
   tower1: 0x727789, tower2: 0x6f717f, tower3: 0x6a738a, tower4: 0x737482, accentBlue: 0x415875, accentClay: 0x604a4a, accentSlate: 0x404960, accentGold: 0x655c53, podium: 0x626572, slab: 0x73798d, plant: 0x5c6479,
   awn0: 0x662c33, awn1: 0x1f4c4b, awn2: 0x1f3e6e, awn3: 0x6d5c34, awn4: 0x71778a, awn5: 0x463534, crane: 0x705d2a, screen: 0x1e3065,
   tennis: 0x264570, basketball: 0x603f35, volleyball: 0x67513d, badminton: 0x26514b, tabletennis: 0x2b5166, football: 0x305a40, pickleball: 0x314172, playground: 0x6a5645, shelter: 0x1f4559,
-  lab: 0x804b4d, classroom: 0x454f86, library: 0x866d37, office: 0x356958, canteen: 0x614b84, dormitory: 0x3b628b, sports: 0x2d626d, hall: 0x545969, hotel: 0x35557c, garage: 0x5b606e,
+  lab: 0x804b4d, classroom: 0x454f86, library: 0x866d37, office: 0x356958, canteen: 0x614b84, dormitory: 0x3b628b, sports: 0x2d626d, hall: 0x545969, hotel: 0x7e4d71, garage: 0x5b606e,
 };
 
 const ZONES = /Ngọc Trai|San Hô|Sao Biển|Hải Âu|Biển Hồ|Hải Đăng|Đại Dương/;
-const BARE = new Set(['water', 'pool', 'pitch', 'fountain', 'stadium', 'parking', 'construction']);
 const FLAT = ['campus', 'construction', 'cemetery', 'park', 'grass', 'wood', 'sand', 'plaza', 'parking', 'stadium', 'pitch', 'water', 'pool', 'fountain'];
 
 export class World {
   constructor(map) {
     this.map = map; this.scene = new THREE.Scene();
-    this.slots = new Map(); this.painted = []; this.keepClear = []; this.customColors = new Map();
+    this.slots = new Map(); this.painted = []; this.customColors = new Map();
     this.index();
-    this.buildSky(); this.buildGround(); buildBuildings(this); buildStreet(this); this.buildTrees();
+    this.buildSky(); this.buildGround(); buildBuildings(this); buildStreet(this);
     this.setNight(false);
   }
 
@@ -149,81 +148,6 @@ export class World {
     }
   }
 
-  buildTrees() {
-    const rand = rng(7), spots = this.map.trees.map(p => ({ x: p.x, z: p.z }));
-    const free = (p, gap) => {
-      if (this.keepClear.some(k => dist(k, p) < k.r)) return false;
-      for (const a of this.aGrid.near(p, 0.1)) if ((BARE.has(a.kind) || a.campus) && inRing(p, a.outer)) return false;
-      for (const s of this.rGrid.near(p, 14)) if (closestOnSegment(p, s.a, s.b).d < s.r.width / 2 + gap) return false;
-      for (const b of this.bGrid.near(p, 4)) { if (inRing(p, b.outer)) return false; for (let i = 0; i < b.outer.length; i++) if (closestOnSegment(p, b.outer[i], b.outer[(i + 1) % b.outer.length]).d < 2.5) return false; }
-      return true;
-    };
-    // Mapped trees come first. The rest are decoration outside the campus, not surveyed positions.
-    for (const r of this.map.roads) {
-      if (r.walkOnly || r.kind === 'service' || r.tunnel) continue;
-      let next = 8;
-      for (let i = 1, run = 0; i < r.pts.length; i++) {
-        const a = r.pts[i - 1], b = r.pts[i], l = dist(a, b);
-        for (; next < run + l; next += 15) {
-          const k = (next - run) / l, o = r.width / 2 + 2.9;
-          for (const s of [-1, 1]) { const p = { x: a.x + (b.x - a.x) * k - (b.z - a.z) / l * o * s, z: a.z + (b.z - a.z) * k + (b.x - a.x) / l * o * s }; if (free(p, 1.8)) spots.push(p); }
-        }
-        run += l;
-      }
-    }
-    // Shade trees beside footpaths inside the development.
-    for (const r of this.map.roads) {
-      if (!(r.walkOnly || r.kind === 'service') || !this.zoneNear(r.pts[0], 160)) continue;
-      let next = 5; const wide = r.walkOnly ? 1.7 : 2.4;
-      for (let i = 1, run = 0, side = 1; i < r.pts.length; i++) {
-        const a = r.pts[i - 1], b = r.pts[i], l = dist(a, b);
-        for (; next < run + l; next += 13, side = -side) {
-          const k = (next - run) / l, o = (r.width / 2 + wide) * side, p = { x: a.x + (b.x - a.x) * k - (b.z - a.z) / l * o, z: a.z + (b.z - a.z) * k + (b.x - a.x) / l * o };
-          if (spots.length < 7500 && free(p, 1.2)) spots.push(p);
-        }
-        run += l;
-      }
-    }
-    for (const a of [...this.map.areas].sort((p, q) => (q.kind === 'sand') - (p.kind === 'sand'))) {
-      const step = { wood: 9, park: 17, grass: 24, sand: 13 }[a.kind];
-      if (!step || a.class === 'farmland' || a.campus) continue;
-      const xs = a.outer.map(p => p.x), zs = a.outer.map(p => p.z);
-      for (let x = Math.min(...xs); x < Math.max(...xs); x += step) for (let z = Math.min(...zs); z < Math.max(...zs); z += step) {
-        const p = { x: x + rand() * step, z: z + rand() * step };
-        if ((spots.length < 9000 || a.kind === 'sand') && inRing(p, a.outer) && !a.holes.some(h => inRing(p, h)) && free(p, 1.5)) spots.push(p);
-      }
-    }
-    // Palms line the sandy lake shores.
-    const sand = this.map.areas.filter(a => a.kind === 'sand');
-    const beach = p => { for (const a of this.aGrid.near(p, 14)) if (a.kind === 'sand' && (inRing(p, a.outer) || a.outer.some((q, i) => closestOnSegment(p, q, a.outer[(i + 1) % a.outer.length]).d < 14))) return true; return false; };
-    const palms = sand.length ? spots.filter(beach) : [], isPalm = new Set(palms);
-    this.palmMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-    this.leafMat = new THREE.MeshLambertMaterial(); this.trunkMat = new THREE.MeshLambertMaterial();
-    const crown = new THREE.IcosahedronGeometry(1, 2), simple = new THREE.IcosahedronGeometry(1, 0), trunk = new THREE.CylinderGeometry(0.13, 0.2, 1, 5); trunk.translate(0, 0.5, 0);
-    this.treeTiles = [];
-    const tiles = new Map(), o = new THREE.Object3D(), tint = new THREE.Color();
-    for (const p of spots) { if (isPalm.has(p)) continue; const k = Math.floor(p.x / TILE) + ',' + Math.floor(p.z / TILE); tiles.set(k, [...(tiles.get(k) || []), p]); }
-    for (const list of tiles.values()) {
-      const a = new THREE.InstancedMesh(crown, this.leafMat, list.length), b = new THREE.InstancedMesh(trunk, this.trunkMat, list.length), far = new THREE.InstancedMesh(simple, this.leafMat, list.length);
-      list.forEach((p, i) => {
-        const h = 2.6 + rand() * 1.6, r = 1.5 + rand() * 1.1;
-        o.rotation.set(0, rand() * 6, 0);
-        o.position.set(p.x, 0, p.z); o.scale.set(1, h, 1); o.updateMatrix(); b.setMatrixAt(i, o.matrix);
-        o.position.y = h + r * 0.7; o.scale.set(r, r * 1.15, r); o.updateMatrix(); a.setMatrixAt(i, o.matrix); far.setMatrixAt(i, o.matrix);
-        tint.setHSL(0.27 + rand() * 0.05, 0.25, 0.8 + rand() * 0.2); a.setColorAt(i, tint); far.setColorAt(i, tint);
-      });
-      a.castShadow = true; b.castShadow = true; for (const m of [a, b, far]) m.computeBoundingSphere();
-      this.treeTiles.push({ a, b, far, at: a.boundingSphere.center }); this.scene.add(a, b, far);
-    }
-    const groups = new Map(), palm = palmGeometry();
-    for (const p of palms) { const k = Math.floor(p.x / TILE) + ',' + Math.floor(p.z / TILE); groups.set(k, [...(groups.get(k) || []), p]); }
-    for (const list of groups.values()) {
-      const m = new THREE.InstancedMesh(palm, this.palmMat, list.length);
-      list.forEach((p, i) => { o.position.set(p.x, 0, p.z); o.rotation.set((rand() - 0.5) * 0.14, rand() * 6, (rand() - 0.5) * 0.14); o.scale.setScalar(0.85 + rand() * 0.4); o.updateMatrix(); m.setMatrixAt(i, o.matrix); });
-      m.castShadow = true; m.computeBoundingSphere(); this.scene.add(m);
-    }
-  }
-
   setNight(on) {
     const p = on ? NIGHT : DAY, colors = [], c = new THREE.Color();
     for (const [name, i] of this.slots) {
@@ -241,9 +165,8 @@ export class World {
     this.scene.fog.color.set(p.skyLow);
     this.hemi.color.set(p.fill); this.hemi.groundColor.set(p.bounce); this.hemi.intensity = p.fillPower;
     this.sun.color.set(p.sun); this.sun.intensity = p.sunPower;
-    this.leafMat.color.set(p.leaf); this.trunkMat.color.set(p.trunk);
     for (const m of this.wallMats) { m.emissive.set(on ? 0xffffff : 0); m.emissiveIntensity = on ? 0.75 : 0; }
-    this.palmMat.color.set(on ? 0x55606b : 0xffffff); this.shadowStale = true;
+    this.shadowStale = true;
   }
 
   // Keep sky, sun and shadows centred on what the camera looks at.
@@ -257,11 +180,6 @@ export class World {
     this.sun.target.position.set(x, 0, z); this.sun.position.set(x - 260, 420, z + 200);
     const s = this.sun.shadow.camera;
     if (s.right !== reach) { s.left = s.bottom = -reach; s.right = s.top = reach; s.near = 1; s.far = 1200; s.updateProjectionMatrix(); }
-    // Round trees near the camera, simple ones further off.
-    for (const k of this.treeTiles) {
-      const d = k.at.distanceTo(camera.position);
-      k.a.visible = d < 330; k.far.visible = !k.a.visible; k.b.visible = d < 1100;
-    }
     const far = camera.position.y;
     this.scene.fog.near = 260 + far * 2.2; this.scene.fog.far = 1700 + far * 5;
   }

@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { MapControls } from '../vendor/MapControls.js';
 import { loadMap } from './data.js';
 import { World } from './world.js';
 import { Router } from './route.js';
 import { Navigator } from './nav.js';
 import { RouteLine, Marker, Sign, handlebars } from './overlay.js';
+import { MapView } from './gestures.js';
 import { Labels, icon } from './labels.js';
 import { toWorld, dist, clamp, lerp, angleDiff, heading } from './geo.js';
 import { t, nameOf, noteOf, useOf, metres, plain, lang, setLang, store } from './i18n.js';
@@ -36,62 +36,55 @@ async function start() {
   const line = new RouteLine(scene), marker = new Marker(scene), sign = new Sign(scene), bars = handlebars();
   bars.position.set(0, -0.44, -0.78); camera.add(bars);
 
-  const s = { view: 'above', mode: 'browse', vehicle: store.get('vehicle') === 'foot' ? 'foot' : 'motorbike', dest: null, follow: false, cat: 'all', yaw: 0, pitch: 0, routes: {}, voice: store.get('voice') === '1' };
-  let W = 1, H = 1, shift = { x: 0, y: 0 }, awake = 0, flight = null, times = null;
+  const s = { view: 'above', mode: 'browse', vehicle: store.get('vehicle') === 'foot' ? 'foot' : 'motorbike', dest: null, moved: false, cat: 'all', yaw: 0, pitch: 0, routes: {}, voice: store.get('voice') === '1' };
+  let W = 1, H = 1, shift = { x: 0, y: 0 }, slid = { x: 0, y: 0 }, awake = 0, times = null;
   const wake = (ms = 600) => { awake = Math.max(awake, performance.now() + ms); };
 
   // ---------- views ----------
-  const controls = new MapControls(camera, $('map'));
-  Object.assign(controls, { enableDamping: true, dampingFactor: 0.12, minDistance: 40, maxDistance: 3200, maxPolarAngle: 1.36, zoomToCursor: true });
-  controls.addEventListener('start', () => { flight = null; if (s.follow) { s.follow = false; paintTools(); } });
-  controls.addEventListener('change', () => wake());
+  const view = new MapView(camera, $('stage'), world.bounds);
+  view.addEventListener('change', e => wake((e.detail || 0) + 300));
+  view.addEventListener('touch', () => { $('search').blur(); if (s.mode === 'browse' && size() === 'tall') resize('low'); if (s.legend) { s.legend = false; paintLegend(); } wake(); });
+  view.addEventListener('tap', () => { if (s.mode === 'browse' && size() === 'mid') resize('low'); });
+  view.addEventListener('pick', e => { if (s.mode !== 'nav') choose(e.detail.pick); });
+  view.addEventListener('look', ({ detail: { dx, dy } }) => { s.yaw = clamp(s.yaw - dx * 0.004, -2.6, 2.6); s.pitch = clamp(s.pitch + dy * 0.003, -0.6, 0.9); wake(); });
+  // Holding a finger on the ground moves the start there, unless GPS already gives it.
+  view.addEventListener('hold', ({ detail: p }) => {
+    const b = world.bounds;
+    if (s.mode === 'nav' || nav.source === 'gps' || p.x < b.x0 || p.x > b.x1 || p.z < b.z0 || p.z > b.z1) return;
+    nav.pos = { x: p.x, z: p.z }; s.moved = true; times = null; toast(t('moved')); if (s.dest) plan(); paint();
+  });
 
-  function flyTo(target, distance, bearing, tilt = 0.9, ms = 900) {
-    const to = new THREE.Vector3(target.x + -Math.sin(bearing) * Math.sin(tilt) * distance, Math.cos(tilt) * distance, target.z + Math.cos(bearing) * Math.sin(tilt) * distance);
-    const aim = new THREE.Vector3(target.x, 0, target.z);
-    if (!ms || calm.matches) { camera.position.copy(to); controls.target.copy(aim); controls.update(); wake(); return; }
-    flight = { from: camera.position.clone(), aim0: controls.target.clone(), to, aim, t0: performance.now(), ms }; wake(ms + 300);
-  }
-  const bearingNow = () => Math.atan2(controls.target.x - camera.position.x, -(controls.target.z - camera.position.z));
+  const flyTo = (target, d, b, tilt = 0.9, ms = 900) => view.fly({ x: target.x, z: target.z, d, b, tilt }, calm.matches ? 0 : ms);
+  const bearingNow = () => view.at.b;
   function fit(points) {
     const b = bearingNow(), c = Math.cos(b), n = Math.sin(b);
     const u = points.map(p => p.x * c + p.z * n), v = points.map(p => -p.x * n + p.z * c);
     const mid = a => (Math.min(...a) + Math.max(...a)) / 2, span = a => Math.max(...a) - Math.min(...a);
-    const mu = mid(u), mv = mid(v), free = { w: W - 2 * Math.abs(shift.x) - Math.min(190, W * 0.38), h: H - 2 * Math.abs(shift.y) - 170 };
+    const mu = mid(u), mv = mid(v), free = { w: W - 2 * Math.abs(shift.x) - Math.min(190, W * 0.38), h: H - low - (s.mode === 'nav' ? 210 : 150) };
     const k = 2 * Math.tan(25 * RAD) / H;
     const d = Math.max(span(u) / (k * Math.max(free.w, 160)), span(v) * 0.85 / (k * Math.max(free.h, 140)), 220) * 1.12;
     flyTo({ x: mu * c - mv * n, z: mu * n + mv * c }, Math.min(d, 3100), b, 0.72);
   }
+  const street = () => s.vehicle === 'foot' ? 'walk' : 'drive';
   function setView(v) {
-    const was = s.view; s.view = v; body.dataset.view = v; s.yaw = s.pitch = 0;
-    controls.enabled = v === 'above'; marker.g.visible = v === 'above'; bars.visible = v === 'drive';
-    bars.scale.setScalar(W < H ? 0.8 : 1); camera.fov = v === 'above' ? 50 : W < H ? 72 : 62;
-    if (v === 'above' && was !== 'above') { flight = null; flyTo(nav.pos, s.mode === 'nav' ? 260 : 420, nav.heading, 0.85, 0); s.follow = s.mode === 'nav'; }
-    if (v !== 'above') $('panel').classList.remove('tall');
+    s.view = v; body.dataset.view = v; s.yaw = s.pitch = 0;
+    view.above = marker.g.visible = v === 'above'; bars.visible = v === 'drive';
+    bars.scale.setScalar(W < H ? 0.8 : 1); camera.fov = v === 'above' ? 50 : W < H ? 72 : 62; camera.updateProjectionMatrix();
+    if (v === 'above') flyTo(nav.pos, 420, nav.heading, 0.85, 0);
     paint(); wake();
   }
 
   function cameraFrame(dt, now) {
     if (s.view === 'above') {
-      if (flight) {
-        const k = clamp((now - flight.t0) / flight.ms, 0, 1), e = k * k * (3 - 2 * k);
-        camera.position.lerpVectors(flight.from, flight.to, e); controls.target.lerpVectors(flight.aim0, flight.aim, e);
-        if (k === 1) flight = null;
-      } else if (s.follow) {
-        const p = nav.pos, h = nav.heading, back = 125, up = 150, ahead = 45, k = 1 - Math.exp(-dt * 4);
-        camera.position.lerp(new THREE.Vector3(p.x - Math.sin(h) * back, up, p.z + Math.cos(h) * back), k);
-        controls.target.lerp(new THREE.Vector3(p.x + Math.sin(h) * ahead, 0, p.z - Math.cos(h) * ahead), k);
-      }
-      controls.update();
-      if (controls.target.y) { camera.position.y -= controls.target.y; controls.target.y = 0; }
-      const d = camera.position.distanceTo(controls.target);
-      camera.near = Math.max(1, d / 60); camera.far = 9000; world.follow(camera, controls.target, clamp(d * 0.8, 160, 1000));
+      view.frame(dt, now);
+      const d = view.at.d;
+      camera.near = Math.max(1, d / 60); camera.far = 9000; world.follow(camera, view.at, Math.min(1000, 160 * 1.3 ** Math.ceil(Math.max(0, Math.log(d / 200) / Math.log(1.3)))));
       marker.g.position.set(nav.pos.x, 0, nav.pos.z); marker.g.rotation.y = -nav.heading;
       marker.g.scale.setScalar(Math.max(3, d * 0.021));
       line.update(now / 1000, Math.max(5, d * 0.0105), nav.running ? nav.at : 0, true);
     } else {
       const drive = s.view === 'drive', eye = drive ? 2.1 : 1.75;
-      if (nav.running && !dragging) { const k = Math.exp(-dt * 1.2); s.yaw *= k; s.pitch *= k; }
+      if (nav.running && !view.touching) { const k = Math.exp(-dt * 1.2); s.yaw *= k; s.pitch *= k; }
       let h = nav.heading + s.yaw;
       if (nav.arrived && s.dest && dist(nav.pos, s.dest) > 1) { s.turn = angleDiff(0, (s.turn ?? 0) + angleDiff(nav.heading + (s.turn ?? 0), heading(camera.position, s.dest)) * (1 - Math.exp(-dt * 2))); h += s.turn; } else s.turn = 0;
       const lean = drive ? 0.11 : 0.06;
@@ -102,7 +95,9 @@ async function start() {
       line.update(now / 1000, drive ? 1.8 : 1.1, nav.running ? nav.at - 1 : 0, false);
     }
     camera.aspect = W / H;
-    camera.setViewOffset(W, H, s.view === 'above' ? -shift.x : 0, shift.y, W, H);
+    // Slide to the middle of the free part of the screen, but never under a finger.
+    if (!view.touching || s.view !== 'above') { const k = s.view === 'above' && !calm.matches ? 1 - Math.exp(-dt * 10) : 1; slid.x = lerp(slid.x, shift.x, k); slid.y = lerp(slid.y, shift.y, k); }
+    camera.setViewOffset(W, H, s.view === 'above' ? -slid.x : 0, slid.y, W, H);
     if (s.dest) sign.update(s.dest, s.dest.roof, camera, s.view === 'above', now / 1000, W < H);
   }
 
@@ -140,6 +135,7 @@ async function start() {
   buildLabels();
 
   // ---------- list and place card ----------
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
   const clock = secs => Math.max(1, Math.round(secs / 60)) + ' ' + t('min');
   function refreshTimes() {
     const r = router(s.vehicle).timesTo(nav.pos, map.places);
@@ -147,7 +143,10 @@ async function start() {
   }
   function paintList() {
     const q = plain($('search').value.trim()), cats = ['all', ...new Set(map.places.map(p => p.category))];
-    $('chips').replaceChildren(...(map.places.length ? cats : []).map(c => { const b = document.createElement('button'); b.textContent = t(c); b.setAttribute('aria-pressed', c === s.cat); b.onclick = () => { s.cat = c; paintList(); }; return b; }));
+    if ($('chips').dataset.key !== lang + s.cat) {
+      $('chips').dataset.key = lang + s.cat;
+      $('chips').replaceChildren(...(map.places.length ? cats : []).map(c => { const b = el('button', '', t(c)); b.setAttribute('aria-pressed', c === s.cat); b.onclick = () => { s.cat = s.cat === c ? 'all' : c; labels.only = s.cat === 'all' ? null : s.cat; resize(s.cat === 'all' ? 'low' : 'mid'); $('rows').scrollTop = 0; paintList(); wake(); }; return b; }));
+    }
     if (!times) refreshTimes();
     // A word of one or two letters, such as the M in "Tòa M", must match a whole word.
     const hit = p => { const text = plain([p.name, p.name_en, p.cuisine, p.address, p.inside, p.use_vi, p.use_en, t(p.category)].join(' ')), words = text.split(/[^a-z0-9.]+/); return q.split(/\s+/).every(w => w.length < 3 && !/\d/.test(w) ? words.some(x => x === w) || !w : text.includes(w)); };
@@ -173,14 +172,13 @@ async function start() {
   function useRoute(r) { nav.setRoute(r); line.set(r); wake(); }
   function choose(p) {
     if (s.mode === 'nav') return;
-    s.dest = p; s.mode = 'preview'; $('search').blur(); $('panel').classList.remove('tall');
+    s.dest = p; s.mode = 'preview'; $('search').blur(); resize('low');
     sign.g.visible = true;
     if (s.view !== 'above') setView('above');
     plan(); paint(); overview();
   }
   function overview() { const r = nav.route; fit([nav.pos, s.dest, ...(r ? r.pts : [])]); }
-  function clear() { s.mode = 'browse'; s.dest = null; sign.g.visible = false; useRoute(null); s.follow = false; times = null; paint(); }
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+  function clear() { s.mode = 'browse'; s.dest = null; s.pending = false; sign.g.visible = false; useRoute(null); resize(s.cat === 'all' && !$('search').value ? 'low' : 'mid'); times = null; paint(); }
   function paintCard() {
     const p = s.dest, card = $('card'), r = nav.route;
     const head = el('div', 'head'), box = el('div'), x = el('button', 'x'); x.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg>'; x.setAttribute('aria-label', t('close')); x.onclick = clear;
@@ -191,31 +189,34 @@ async function start() {
       b.append(el('b', '', q ? clock(q.seconds) : '–'), `${t(m)}${q ? ', ' + metres(q.length) : ''}`);
       b.onclick = () => { s.vehicle = m; store.set('vehicle', m); useRoute(q); paint(); overview(); }; modes.append(b);
     }
-    const go = el('div', 'go'), a = el('button', 'main', t('start')), c = el('button', 'alt', t('sim')); a.id = 'startGps'; c.id = 'startSim';
-    a.onclick = () => launch('gps'); c.onclick = () => launch('sim'); a.disabled = c.disabled = !r; go.append(a, c);
-    const info = el('dl');
+    const gps = nav.source === 'gps', from = el('div', 'from'); from.append(el('span', '', t('from', t(gps ? 'me' : s.moved ? 'chosen' : 'campus'))));
+    if (!gps && !s.pending) { const u = el('button', '', t('useMe')); u.onclick = () => $('gps').onclick(); from.append(u); }
+    const go = el('div', 'go'), a = el('button', 'main', t(s.pending ? 'starting' : 'start')), c = el('button', 'alt', t('sim')); a.id = 'startGps'; c.id = 'startSim';
+    a.onclick = () => launch('gps'); c.onclick = () => launch('sim'); a.disabled = !r || s.pending; c.disabled = !r; go.append(a, c);
+    const info = el('dl'), more = el('div', 'more');
     for (const [k, v] of [['address', p.address], ['floor', p.floor], ['hours', p.opening_hours], ['phone', p.phone]]) if (v) { const d = el('div'); d.append(el('dt', '', t(k)), el('dd', '', v)); info.append(d); }
-    card.replaceChildren(head, modes, go);
+    card.replaceChildren(head, from, modes);
     if (!r) card.append(el('p', 'note', t('noRoute')));
     else if (r.gate) card.append(el('p', 'note', t('gate')));
-    if (p.rough) card.append(el('p', 'note', t('rough')));
-    if (p.status) card.append(el('p', 'note', t(p.kind === 'construction_site' ? 'site' : 'unfinished')));
-    if (p.location_confidence === 'approximate') card.append(el('p', 'note', t('approx') + (p.location_note ? `. ${noteOf(p.location_note)}` : '')));
-    card.append(info);
+    if (p.rough) more.append(el('p', 'note', t('rough')));
+    if (p.status) more.append(el('p', 'note', t(p.kind === 'construction_site' ? 'site' : 'unfinished')));
+    if (p.location_confidence === 'approximate') more.append(el('p', 'note', t('approx') + (p.location_note ? `. ${noteOf(p.location_note)}` : '')));
+    more.append(info); if (!gps) more.append(el('p', 'tip', t('holdTip')));
+    card.append(go, more);
   }
 
   // ---------- navigation ----------
   function launch(source) {
     if (source === 'gps') {
       s.pending = !nav.fix; nav.startGps();
-      if (!nav.fix) return toast(t('gpsWait'), 20000);
+      if (!nav.fix) { paint(); return nav.watch != null && toast(t('gpsWait'), 20000); }
       if (nav.fix.away > 400) return toast(t('gpsFar', metres(nav.fix.away)), 7000);
       plan(); if (!nav.route) return paint();
     }
     s.pending = false; s.mode = 'nav'; s.said = null; nav.rate = 1; nav.go(source);
-    setView(s.vehicle === 'foot' ? 'walk' : 'drive'); lock(true);
+    setView(street()); lock(true);
   }
-  function finish() { nav.stop(); lock(false); if (s.view !== 'above') setView('above'); s.follow = false; clear(); flyTo(nav.pos, 420, nav.heading, 0.85, 0); }
+  function finish() { nav.stop(); $('search').value = ''; lock(false); clear(); setView('above'); flyTo(nav.pos, 420, nav.heading, 0.85, 0); }
   let screenLock = null;
   async function lock(on) { try { if (on) screenLock = await navigator.wakeLock?.request('screen'); else { await screenLock?.release(); screenLock = null; } } catch { /* not allowed here */ } }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { wake(); if (nav.running) lock(true); } });
@@ -223,12 +224,12 @@ async function start() {
   nav.addEventListener('gpsfix', e => {
     wake(1500); $('gps').setAttribute('aria-pressed', 'true');
     if (s.pending) launch('gps');
-    else if (!s.located) { s.located = true; if (!$('toast').hidden) $('toast').hidden = true; if (s.mode !== 'nav') { times = null; if (s.dest) { plan(); overview(); } else flyTo(nav.fix, 420, bearingNow()); paint(); } }
+    else if (!s.located) { s.located = true; $('toast').hidden = true; if (s.mode !== 'nav') { times = null; if (s.dest) { plan(); overview(); } else flyTo(nav.fix, 420, bearingNow()); paint(); } }
     if (e.detail.accuracy > 45 && performance.now() - (s.weak || -1e9) > 30000) { s.weak = performance.now(); toast(t('gpsWeak', Math.round(e.detail.accuracy))); }
   });
-  nav.addEventListener('gpsfar', e => { if (nav.source !== 'sim') toast(t('gpsFar', metres(e.detail)), 7000); s.pending = false; nav.stopGps(); paintTools(); });
+  nav.addEventListener('gpsfar', e => { if (nav.source !== 'sim') toast(t('gpsFar', metres(e.detail)), 7000); s.pending = false; nav.stopGps(); if (s.mode !== 'nav') paint(); });
   nav.addEventListener('gpswait', () => toast(t('gpsWait'), 5000));
-  nav.addEventListener('gpserror', () => { s.pending = false; toast(t('gpsDenied'), 8000); paintTools(); });
+  nav.addEventListener('gpserror', () => { s.pending = false; toast(t('gpsDenied'), 8000); if (s.mode !== 'nav') paint(); });
   nav.addEventListener('offroute', () => {
     const r = router(s.vehicle).route(nav.pos, s.dest);
     if (r) { nav.setRoute(r); line.set(r); s.said = null; nav.applyFix(nav.fix); toast(t('rerouted')); }
@@ -264,71 +265,75 @@ async function start() {
   let toastTimer;
   function toast(text, ms = 3500) { $('toast').textContent = text; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, ms); }
   function paintTools() {
-    $('recenter').hidden = !(s.view === 'above' && s.mode === 'nav' && !s.follow); $('voice').hidden = s.mode !== 'nav' || !window.speechSynthesis;
-    $('gps').hidden = s.mode === 'nav'; $('gps').setAttribute('aria-pressed', nav.watch != null); $('voice').setAttribute('aria-pressed', s.voice);
-    for (const b of $('views').children) b.setAttribute('aria-checked', b.dataset.v === s.view);
+    const on = s.mode === 'nav', above = s.view === 'above';
+    $('whole').hidden = !on || above; $('resume').hidden = !on || !above; $('voice').hidden = !on || !window.speechSynthesis;
+    $('gps').hidden = on; $('gps').setAttribute('aria-pressed', nav.watch != null); $('voice').setAttribute('aria-pressed', s.voice);
   }
   function paint() {
     body.dataset.mode = s.mode; document.documentElement.lang = lang; document.title = t('title');
-    $('search').placeholder = t('search'); $('search').setAttribute('aria-label', t('search')); $('lang').textContent = t('lang'); $('nearby').textContent = t('nearby');
-    for (const b of $('views').children) b.textContent = t(b.dataset.v);
-    $('gps').setAttribute('aria-label', t(nav.watch != null ? 'gpsStop' : 'gps')); $('gps').title = t('gps'); $('voice').setAttribute('aria-label', t('voice')); $('recenter').lastElementChild.textContent = t('recenter');
+    $('search').placeholder = t('search'); $('search').setAttribute('aria-label', t('search')); $('lang').textContent = lang === 'vi' ? 'EN' : 'VI'; $('lang').setAttribute('aria-label', t('lang')); $('nearby').textContent = t('nearby');
+    for (const [id, k] of [['back', 'back'], ['grip', 'more'], ['compass', 'compass'], ['colours', 'colours'], ['whole', 'whole']]) { $(id).setAttribute('aria-label', t(k)); $(id).title = t(k); }
+    $('gps').setAttribute('aria-label', t(nav.watch != null ? 'gpsStop' : 'gps')); $('gps').title = t('gps'); $('voice').setAttribute('aria-label', t('voice')); $('resume').lastElementChild.textContent = t('resume');
     $('speed').lastElementChild.textContent = t('kmh'); $('rate').setAttribute('aria-label', t('speed')); $('credit').textContent = config.credit;
-    $('legend').setAttribute('aria-label', t('legend')); $('legend').replaceChildren(...uses.map(u => el('li', 'use ' + u, t(u === 'canteen' ? 'dining' : u))));
+    $('legend').firstElementChild.textContent = t('legend'); $('legend').lastElementChild.replaceChildren(...uses.map(u => el('li', 'use ' + u, t(u === 'canteen' ? 'dining' : u))));
     const on = s.mode === 'nav';
     $('top').hidden = $('panel').hidden = on; $('turn').hidden = $('ride').hidden = !on;
-    $('list').hidden = s.mode !== 'browse'; $('card').hidden = s.mode !== 'preview'; $('grip').hidden = s.mode !== 'browse';
+    $('list').hidden = s.mode !== 'browse'; $('card').hidden = s.mode !== 'preview'; $('chips').hidden = s.mode !== 'browse';
     if (s.mode === 'browse') paintList(); if (s.mode === 'preview') paintCard();
     paintTools(); paintRide(); layout();
   }
+  // ---------- layout ----------
+  // On a phone the panel at the bottom has three heights: low shows the map, mid shows both, tall is for reading and searching.
+  let low = 0;
+  const size = () => $('panel').dataset.size, wide = () => W >= 760 || W >= 560 && H <= 480, SIZES = ['low', 'mid', 'tall'], small = () => 122 + parseFloat(getComputedStyle($('panel')).paddingBottom);
+  function resize(to) { $('panel').dataset.size = to; $('panel').style.height = ''; body.dataset.size = to; $('back').hidden = to !== 'tall' || s.mode !== 'browse'; $('glass').style.display = $('back').hidden ? '' : 'none'; if (to === 'low') $('rows').scrollTop = 0; layout(); }
   function layout() {
     W = innerWidth; H = innerHeight;
-    const wide = W >= 760, dock = s.mode === 'nav' ? $('ride') : $('panel'), h = dock.offsetHeight;
-    const low = wide && s.mode !== 'nav' ? 24 : h ? h + (wide ? 14 : 0) : 22;
-    body.style.setProperty('--dock', low + 'px'); body.style.setProperty('--topdock', (s.mode === 'nav' ? $('turn').offsetHeight + 22 : 74) + 'px');
-    shift = { x: wide && s.mode !== 'nav' && s.view === 'above' ? 190 : 0, y: !wide && !$('panel').classList.contains('tall') ? Math.max(0, low / 2 - 30) : s.view === 'drive' ? 40 : 0 };
-    renderer.setPixelRatio(quality); renderer.setSize(W, H, false); wake();
+    const nav = s.mode === 'nav', h = nav ? $('ride').offsetHeight : s.mode === 'browse' && !wide() ? { low: small(), mid: H * 0.45, tall: small() }[size()] : size() === 'tall' ? low : $('panel').offsetHeight;
+    low = wide() && !nav ? 24 : h + (wide() ? 14 : 0);
+    body.style.setProperty('--dock', low + 'px'); body.style.setProperty('--topdock', (nav ? $('turn').offsetHeight + 22 : s.mode === 'browse' ? 122 : 74) + 'px');
+    shift = { x: wide() && !nav && s.view === 'above' ? 190 : 0, y: s.view === 'drive' ? 40 : wide() ? 0 : Math.max(0, low / 2 - (nav ? 70 : 40)) };
+    renderer.setPixelRatio(quality); renderer.setSize(W, H, false); camera.aspect = W / H; wake();
   }
   new ResizeObserver(layout).observe(body);
-  $('search').oninput = () => { if (s.mode === 'browse') paintList(); };
-  $('search').onfocus = () => { if (s.mode === 'preview') clear(); $('panel').classList.add('tall'); layout(); };
-  $('search').onkeydown = e => { if (e.key === 'Escape') { $('search').value = ''; $('search').blur(); $('panel').classList.remove('tall'); paint(); } if (e.key === 'Enter') $('rows').querySelector('.row')?.click(); };
-  $('grip').onclick = () => { $('panel').classList.toggle('tall'); layout(); };
+  // Drag the panel by its handle or heading, or tap the handle to open and close it.
+  let pull = null;
+  const pullable = e => !wide() && s.mode !== 'nav' && !e.target.closest('#rows, .modes, .go, .x, .from button') && !(s.mode === 'preview' && size() === 'tall' && e.target.closest('.more'));
+  $('panel').addEventListener('pointerdown', e => { if (e.isPrimary && pullable(e)) pull = { id: e.pointerId, y: e.clientY, at: e.clientY, h: $('panel').offsetHeight, t: e.timeStamp }; });
+  addEventListener('pointermove', e => {
+    if (!pull || e.pointerId !== pull.id) return;
+    pull.at = e.clientY; const up = pull.y - e.clientY;
+    if (Math.abs(up) > 6) pull.on = true;
+    if (pull.on && s.mode === 'browse') { $('panel').style.transition = 'none'; $('panel').style.height = clamp(pull.h + up, 120, H - 132) + 'px'; }
+  });
+  const letGo = e => {
+    if (!pull || e.pointerId !== pull.id) return;
+    const p = pull, up = p.y - p.at, fast = Math.abs(up) / Math.max(1, e.timeStamp - p.t) > 0.5; pull = null; $('panel').style.transition = '';
+    if (!p.on) return;
+    p.done = true; ignoreClick = performance.now() + 60;
+    if (s.mode === 'preview') return resize(up > 0 ? 'tall' : 'low');
+    const h = p.h + up, hs = [small(), H * 0.45, H - 132], now = SIZES.indexOf(size());
+    resize(SIZES[fast ? clamp(now + Math.sign(up), 0, 2) : hs.reduce((b, v, i) => Math.abs(v - h) < Math.abs(hs[b] - h) ? i : b, 0)]);
+  };
+  let ignoreClick = 0;
+  addEventListener('pointerup', letGo); addEventListener('pointercancel', letGo);
+  $('grip').onclick = () => { if (performance.now() > ignoreClick) resize(s.mode === 'preview' ? (size() === 'tall' ? 'low' : 'tall') : { low: 'mid', mid: 'tall', tall: 'low' }[size()]); };
+  $('search').oninput = () => { if (s.mode === 'browse') { $('rows').scrollTop = 0; paintList(); } };
+  $('search').onfocus = () => { s.cat = 'all'; labels.only = null; if (s.mode === 'preview') clear(); else paintList(); resize('tall'); };
+  // The phone keyboard can push the page up. Put it back once the keyboard closes.
+  $('search').onblur = () => scrollTo(0, 0);
+  const leave = () => { $('search').value = ''; $('search').blur(); resize('low'); paint(); };
+  $('search').onkeydown = e => { if (e.key === 'Escape') leave(); if (e.key === 'Enter') $('rows').querySelector('.row')?.click(); };
+  $('back').onclick = leave;
   $('lang').onclick = () => { setLang(lang === 'vi' ? 'en' : 'vi'); labels.refresh(); sign.key = null; paint(); };
-  $('views').onclick = e => { const v = e.target.dataset.v; if (v) setView(v); };
   $('gps').onclick = () => { if (nav.watch != null) { nav.stopGps(); s.located = false; paintTools(); } else { toast(t('gpsWait'), 20000); nav.startGps(); } };
-  $('recenter').onclick = () => { s.follow = true; flight = null; paintTools(); wake(); };
+  $('whole').onclick = () => { setView('above'); overview(); };
+  $('resume').onclick = () => setView(street());
+  $('compass').onclick = () => view.fly({ ...view.at, b: 0 }, calm.matches ? 0 : 350);
+  $('colours').onclick = () => { s.legend = !s.legend; paintLegend(); };
   $('voice').onclick = () => { s.voice = !s.voice; store.set('voice', s.voice ? '1' : '0'); paintTools(); if (s.voice) speak(t('voice')); };
   $('rate').onclick = () => { nav.rate = { 1: 2, 2: 4, 4: 1 }[nav.rate]; paintRide(); };
   $('end').onclick = finish;
-
-  // Drag to look around in the street views; tap the ground from above to set the start.
-  let dragging = null, tap = null;
-  const cv = $('map');
-  cv.addEventListener('pointerdown', e => { tap = { x: e.clientX, y: e.clientY, t: performance.now() }; if (s.view !== 'above') { dragging = { id: e.pointerId, x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); } $('search').blur(); if ($('panel').classList.contains('tall')) { $('panel').classList.remove('tall'); layout(); } });
-  cv.addEventListener('pointermove', e => {
-    if (!dragging || e.pointerId !== dragging.id) return;
-    const dx = (e.clientX - dragging.x) * 0.004, dy = (e.clientY - dragging.y) * 0.003; dragging.x = e.clientX; dragging.y = e.clientY;
-    if (nav.running) s.yaw = clamp(s.yaw - dx, -2.6, 2.6); else nav.heading -= dx;
-    s.pitch = clamp(s.pitch + dy, -0.6, 0.9); wake();
-  });
-  for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => {
-    dragging = null;
-    if (n !== 'pointerup' || !tap || s.view !== 'above' || s.mode === 'nav' || nav.source === 'gps') return;
-    if (Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 6 || performance.now() - tap.t > 450) return;
-    const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(e.clientX / W * 2 - 1, 1 - e.clientY / H * 2), camera);
-    const p = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3()), b = world.bounds;
-    if (!p || p.x < b.x0 || p.x > b.x1 || p.z < b.z0 || p.z > b.z1) return;
-    nav.pos = { x: p.x, z: p.z }; times = null; toast(t('moved')); if (s.dest) plan(); paint();
-  });
-  const keys = new Set(), KEY = { ArrowUp: 'f', KeyW: 'f', ArrowDown: 'b', KeyS: 'b', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' };
-  addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || s.view === 'above' || !KEY[e.code]) return; keys.add(KEY[e.code]); e.preventDefault(); wake(); });
-  addEventListener('keyup', e => keys.delete(KEY[e.code])); addEventListener('blur', () => keys.clear());
-  const stick = { x: 0, y: 0 }, knob = $('stick').firstElementChild;
-  const tilt = e => { const r = $('stick').getBoundingClientRect(); let x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1; const l = Math.max(1, Math.hypot(x, y)); stick.x = x / l; stick.y = y / l; knob.style.transform = `translate(${stick.x * 32}px,${stick.y * 32}px)`; wake(); };
-  $('stick').onpointerdown = e => { $('stick').setPointerCapture(e.pointerId); tilt(e); };
-  $('stick').onpointermove = e => { if ($('stick').hasPointerCapture(e.pointerId)) tilt(e); };
-  $('stick').onpointerup = $('stick').onpointercancel = () => { stick.x = stick.y = 0; knob.style.transform = ''; };
 
   // Day or night follows the theme of the device or the page.
   const dark = matchMedia('(prefers-color-scheme: dark)');
@@ -340,10 +345,7 @@ async function start() {
   let last = performance.now(), frames = 0, slow = 0, paintAt = 0;
   function frame(now, force) {
     const dt = Math.min((now - last) / 1000, 0.1); last = now;
-    const f = clamp((keys.has('f') ? 1 : 0) - (keys.has('b') ? 0.5 : 0) - stick.y, -0.5, 1), turn = clamp((keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0) + stick.x, -1, 1);
-    const walking = s.view !== 'above' && s.mode === 'browse' && (f || turn || nav.speed);
-    if (walking) { nav.move(dt, f, turn, s.view === 'drive' ? 9 : 2.6); times = null; }
-    if (!force && !nav.running && !walking && nav.source !== 'gps' && now > awake) return;
+    if (!force && !nav.running && nav.source !== 'gps' && now > awake) return;
     nav.update(dt);
     if (s.dest) sign.text(nameOf(s.dest), metres(nav.running ? nav.left + nav.route.lastLeg : nav.route ? nav.route.length + nav.route.lastLeg : dist(nav.pos, s.dest)));
     cameraFrame(dt, now);
@@ -356,16 +358,18 @@ async function start() {
     // Slow device: draw fewer pixels first, then drop shadows.
     if (!force && dt < 0.1) { frames++; slow = lerp(slow, dt, 0.05); if (frames > 90 && slow > 0.036) { frames = 0; if (quality > 1) { quality = Math.max(1, quality * 0.7); layout(); } else if (world.sun.castShadow) world.sun.castShadow = false; } }
   }
-  // The key to the campus colours shows only while the campus is in view from above.
+  // The key to the campus colours is offered only while the campus is in view from above.
   const campus = map.buildings.filter(b => b.campus && b.use), uses = ['classroom', 'lab', 'library', 'office', 'canteen', 'hall', 'sports', 'dormitory', 'hotel'].filter(u => campus.some(b => b.use === u));
   const span = campus.reduce((a, { center: c }) => [Math.min(a[0], c.x), Math.max(a[1], c.x), Math.min(a[2], c.z), Math.max(a[3], c.z)], [Infinity, -Infinity, Infinity, -Infinity]);
   function paintLegend() {
-    const p = controls.target;
-    $('legend').hidden = s.view !== 'above' || s.mode !== 'browse' || $('panel').classList.contains('tall') || camera.position.distanceTo(p) > 1100 || p.x < span[0] - 80 || p.x > span[1] + 80 || p.z < span[2] - 80 || p.z > span[3] + 80;
+    const p = view.at, near = s.view === 'above' && s.mode === 'browse' && p.d < 1200 && p.x > span[0] - 80 && p.x < span[1] + 80 && p.z > span[2] - 80 && p.z < span[3] + 80;
+    if (!near) s.legend = false;
+    $('colours').hidden = !near; $('colours').setAttribute('aria-expanded', !!s.legend); $('legend').hidden = !s.legend;
+    $('compass').hidden = s.view !== 'above' || s.mode === 'preview' && H < 640 || Math.abs(p.b) < 0.03; $('compass').firstElementChild.style.rotate = -p.b + 'rad';
   }
   const home = toWorld(config.home.at);
   paint(); setView('above'); flyTo(home, config.home.distance * (W < H ? 1.35 : 1), config.home.bearing * RAD, 0.95, 0); wake(3000);
-  if (new URLSearchParams(location.search).has('test')) window.app = { frame, nav, s, map, choose, setView, launch, finish, world, camera, router, flyTo, renderer };
+  if (new URLSearchParams(location.search).has('test')) window.app = { frame, nav, s, map, choose, setView, launch, finish, world, camera, router, flyTo, renderer, view };
   else renderer.setAnimationLoop(n => frame(n));
   frame(performance.now(), true);
   $('load').remove();

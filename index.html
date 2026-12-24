@@ -12,33 +12,30 @@
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
 </head>
 <body data-view="above" data-mode="browse">
-<canvas id="map" tabindex="0" aria-label="3D map"></canvas>
-<div id="labels"></div>
+<div id="stage"><canvas id="map" aria-label="3D map"></canvas><div id="labels"></div></div>
 
 <header id="top">
-  <label id="searchbox"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg><input id="search" type="search" autocomplete="off" enterkeyhint="search"></label>
-  <button id="lang"></button>
+  <div id="searchbox"><button id="back" hidden><svg viewBox="0 0 24 24"><path d="M20 12H5M11 6l-6 6 6 6"/></svg></button><svg id="glass" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg><input id="search" type="search" autocomplete="off" enterkeyhint="search"><button id="lang"></button></div>
+  <div id="chips"></div>
 </header>
 
-<section id="panel" aria-live="polite">
-  <button id="grip" aria-label="Expand"></button>
-  <div id="list"><h1 id="nearby"></h1><div id="chips"></div><div id="rows"></div></div>
+<section id="panel" data-size="low">
+  <button id="grip"></button>
+  <div id="list"><h1 id="nearby"></h1><div id="rows"></div></div>
   <div id="card" hidden></div>
 </section>
-
-<ul id="legend" tabindex="0" hidden></ul>
 
 <section id="turn" hidden aria-live="assertive"><svg id="arrow" viewBox="0 0 48 48"><path/></svg><div><b id="turnDist"></b><span id="turnText"></span></div></section>
 
 <div id="tools">
-  <button id="recenter" hidden><svg viewBox="0 0 24 24"><path d="M12 3l7 17-7-4-7 4z"/></svg><span></span></button>
+  <div id="legend" hidden><b></b><ul></ul></div>
+  <button id="compass"><svg viewBox="0 0 24 24"><path d="M12 3l3.6 9H8.4z" class="north"/><path d="M12 21l3.6-9H8.4z" class="south"/></svg></button>
+  <button id="colours" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4"/></svg></button>
   <button id="voice" hidden aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h4l5 4v-13l-5 4zM16.5 9a4.5 4.5 0 010 6M19 6.5a8 8 0 010 11"/></svg></button>
+  <button id="whole" hidden><svg viewBox="0 0 24 24"><circle cx="6" cy="18.5" r="2.3"/><circle cx="18" cy="5.5" r="2.3"/><path d="M8.5 18.5H15a3.2 3.2 0 000-6.5H9a3.2 3.2 0 010-6.5h6.5"/></svg></button>
   <button id="gps" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.8" class="dot"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
 </div>
-<div id="views" role="radiogroup">
-  <button data-v="above" role="radio"></button><button data-v="walk" role="radio"></button><button data-v="drive" role="radio"></button>
-</div>
-<div id="stick" aria-hidden="true"><i></i></div>
+<button id="resume" hidden><svg viewBox="0 0 24 24"><path d="M12 3l7 17-7-4-7 4z"/></svg><span></span></button>
 
 <section id="ride" hidden>
   <div id="speed"><b>0</b><span></span></div>

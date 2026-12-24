@@ -14,7 +14,9 @@ button, input { font: inherit; color: inherit }
 button { border: 0; background: none; cursor: pointer; min-height: 44px; -webkit-tap-highlight-color: transparent }
 :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px }
 svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round }
-#map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: 0 }
+/* Only lists scroll. Everything else leaves the fingers to the map. */
+body { position: fixed; inset: 0; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none } input { -webkit-user-select: text; user-select: text }
+#stage, #map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: 0 }
 
 #labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none }
 .lb { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 5px; white-space: nowrap; font-size: 13px; font-weight: 600; line-height: 1.2; color: light-dark(#12202e, #fff); text-shadow: 0 0 3px light-dark(#fff, #0b1a33), 0 0 3px light-dark(#fff, #0b1a33), 0 0 5px light-dark(#fff, #0b1a33); padding: 0; min-height: 0; will-change: transform }
@@ -26,22 +28,22 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round
 .ic { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--red); color: #fff; display: grid; place-items: center; text-shadow: none; box-shadow: 0 0 0 2px #fff }
 .ic svg { width: 16px; height: 16px }
 
-#top { position: absolute; z-index: 3; top: calc(12px + var(--t)); left: calc(12px + var(--l)); right: calc(12px + var(--r)); display: flex; gap: 8px }
-#searchbox { flex: 1; display: flex; align-items: center; gap: 10px; background: var(--paper); border-radius: 14px; padding: 0 14px; height: 50px; box-shadow: var(--shadow) }
-#searchbox:focus-within { outline: 3px solid var(--blue) }
-#searchbox svg { width: 20px; flex: none; color: var(--soft) }
-#search { flex: 1; border: 0; background: none; outline: 0; height: 100%; font-size: 16px } #search::placeholder { color: var(--soft) }
-#lang { background: var(--paper); border-radius: 14px; padding: 0 14px; font-size: 14px; font-weight: 600; box-shadow: var(--shadow); white-space: nowrap }
-
-#panel { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; background: var(--paper); border-radius: 20px 20px 0 0; box-shadow: var(--shadow); padding: 0 calc(16px + var(--r)) calc(26px + var(--b)) calc(16px + var(--l)); display: flex; flex-direction: column; max-height: 38% }
-#panel.tall { max-height: calc(100% - 86px - var(--t)) }
-#grip { align-self: center; width: 90px; min-height: 24px; display: grid; place-items: center } #grip::before { content: ""; width: 40px; height: 4px; border-radius: 2px; background: var(--line) }
-#list { display: flex; flex-direction: column; min-height: 0 }
-h1 { font-size: 20px; font-weight: 700; margin: 0 0 8px; line-height: 1.2 }
-#chips { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px 6px; padding: 2px 16px; scrollbar-width: none; flex: none }
-#chips button { flex: none; padding: 0 14px; min-height: 40px; border-radius: 20px; background: var(--tint); font-size: 14px; font-weight: 600 }
+#top { position: absolute; z-index: 3; top: calc(10px + var(--t)); left: 0; right: 0; pointer-events: none } #top > * { pointer-events: auto }
+#searchbox { display: flex; align-items: center; gap: 10px; background: var(--paper); border-radius: 27px; margin: 0 calc(12px + var(--r)) 0 calc(12px + var(--l)); padding: 0 5px 0 17px; height: 54px; box-shadow: var(--shadow) }
+#searchbox:focus-within { outline: 2px solid var(--blue) } #searchbox svg { width: 23px; height: 23px; flex: none; color: var(--soft) }
+#back { width: 44px; margin: 0 -8px 0 -13px; display: grid; place-items: center }
+#search { flex: 1; border: 0; background: none; outline: 0; height: 100%; font-size: 17px } #search::placeholder { color: var(--soft) }
+#lang { flex: none; width: 44px; border-radius: 22px; background: var(--tint); font-size: 14px; font-weight: 700 }
+#chips { display: flex; gap: 8px; overflow-x: auto; touch-action: pan-x; padding: 8px calc(12px + var(--r)) 10px calc(12px + var(--l)); scrollbar-width: none } #chips::-webkit-scrollbar { display: none }
+#chips button { flex: none; padding: 0 15px; min-height: 40px; border-radius: 20px; background: var(--paper); box-shadow: 0 1px 6px rgb(10 30 50 / .2); font-size: 14.5px; font-weight: 600 }
 #chips [aria-pressed=true] { background: var(--ink); color: var(--paper) }
-#rows { overflow-y: auto; min-height: 0; margin: 0 -8px }
+
+#panel { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; background: var(--paper); border-radius: 22px 22px 0 0; box-shadow: var(--shadow); padding: 0 calc(16px + var(--r)) calc(26px + var(--b)) calc(16px + var(--l)); display: flex; flex-direction: column; transition: height .24s ease-out; overflow: hidden }
+body[data-mode=browse] #panel { height: calc(148px + var(--b)) } body[data-mode=browse] #panel[data-size=mid] { height: 45% } body[data-mode=browse] #panel[data-size=tall] { height: calc(100% - 126px - var(--t)) }
+#grip { flex: none; align-self: stretch; min-height: 26px; display: grid; place-items: center } #grip::before { content: ""; width: 42px; height: 5px; border-radius: 3px; background: light-dark(#c3ccd4, #46586b) }
+#list { display: flex; flex-direction: column; min-height: 0; flex: 1 }
+h1 { font-size: 20px; font-weight: 700; margin: 0 0 8px; line-height: 1.2 }
+#rows { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; min-height: 0; margin: 0 -8px; } [data-size=low] #rows { overflow: hidden }
 .row { display: flex; width: 100%; gap: 12px; align-items: center; text-align: start; padding: 9px 8px; border-radius: 12px }
 .row:hover { background: var(--tint) }
 .row .ic { width: 38px; height: 38px; box-shadow: none } .row .ic svg { width: 21px; height: 21px } .row.other .ic { background: light-dark(#3c4c5b, #56687a) }
@@ -49,16 +51,18 @@ h1 { font-size: 20px; font-weight: 700; margin: 0 0 8px; line-height: 1.2 }
 .row em { font-style: normal; font-weight: 700; font-size: 15px; white-space: nowrap }
 .empty { color: var(--soft); margin: 10px 8px }
 
-#panel:has(#card:not([hidden])) { max-height: 62%; padding-top: 18px }
-#card { overflow-y: auto }
+body[data-mode=preview] #panel { max-height: 72% }
+#card { overflow-y: auto; overscroll-behavior: contain; } [data-size=tall] #card { touch-action: pan-y } #panel:not([data-size=tall]) .more { display: none }
+.from { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; min-height: 32px; font-size: 14px; color: var(--soft) } .from button { flex: none; color: var(--bluetext); font-weight: 600 }
+.tip { font-size: 14px; color: var(--soft); margin: 10px 0 0 }
 #card .head { display: flex; gap: 8px; align-items: start } #card .head div { flex: 1 }
 #card h1 { margin: 0; font-size: 22px } #card small { font-size: 14px; color: var(--soft) }
 #card .x { flex: none; width: 44px; border-radius: 50%; background: var(--tint); display: grid; place-items: center } #card .x svg { width: 18px }
-.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 }
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0 12px }
 .modes button { border-radius: 12px; background: var(--tint); padding: 8px 12px; text-align: start; line-height: 1.25; font-size: 14px; border: 2px solid transparent }
 .modes b { display: block; font-size: 20px } .modes [aria-checked=true] { border-color: var(--blue); color: var(--bluetext) }
-.go { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px } .go button { border-radius: 14px; min-height: 54px; font-weight: 700; padding: 4px 10px; line-height: 1.2 } .go button:disabled, .modes button:disabled { opacity: .45; cursor: default }
-.go .main { background: var(--blue); color: #fff } .go .alt { background: var(--tint) }
+.go { display: grid; grid-template-columns: 1fr max-content; gap: 8px; margin-bottom: 10px } .go button { border-radius: 28px; min-height: 56px; font-weight: 700; padding: 4px 20px; line-height: 1.2 } .go button:disabled, .modes button:disabled { opacity: .45; cursor: default }
+.go { position: sticky; bottom: 0; background: var(--paper); padding-top: 2px } .go .main { background: var(--blue); color: #fff; font-size: 19px } .go .alt { background: var(--tint) }
 #card dl { margin: 12px 0 0; font-size: 14px; display: grid; gap: 4px } #card dl div { display: flex; gap: 8px } #card dt { color: var(--soft); flex: none; width: 84px } #card dd { margin: 0; overflow-wrap: anywhere }
 .note { font-size: 14px; margin: 0 0 8px; padding: 9px 12px; border-radius: 10px; background: light-dark(#fff3c9, #453a14) }
 
@@ -67,17 +71,13 @@ h1 { font-size: 20px; font-weight: 700; margin: 0 0 8px; line-height: 1.2 }
 #arrow { width: 66px; height: 66px; flex: none; stroke-width: 6 }
 #turn b { display: block; font-size: 38px; font-weight: 800; line-height: 1 } #turn span { display: block; font-size: 18px; font-weight: 600; line-height: 1.25; margin-top: 4px }
 
-#tools { position: absolute; z-index: 1; right: calc(12px + var(--r)); bottom: calc(var(--dock, 0px) + 74px); display: grid; gap: 10px; justify-items: end }
-#tools button { min-width: 50px; height: 50px; border-radius: 25px; background: var(--paper); box-shadow: var(--shadow); display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 13px; font-weight: 600; font-size: 14px }
-#tools svg { width: 24px; height: 24px } #tools .dot { fill: currentColor }
-#tools [aria-pressed=true] { color: #fff; background: var(--blue) } #recenter { color: var(--bluetext) }
-#views { position: absolute; z-index: 1; left: 50%; translate: -50% 0; bottom: calc(var(--dock, 0px) + 12px); display: flex; background: var(--paper); border-radius: 26px; padding: 4px; box-shadow: var(--shadow) }
-#views button { padding: 0 17px; border-radius: 22px; font-weight: 600; font-size: 15px; white-space: nowrap } #views [aria-checked=true] { background: var(--ink); color: var(--paper) }
-
-#stick { position: absolute; z-index: 1; left: calc(20px + var(--l)); bottom: calc(var(--dock, 0px) + 76px); width: 112px; height: 112px; border-radius: 50%; background: rgb(255 255 255 / .42); border: 2px solid #fff; touch-action: none; display: none }
-#stick i { position: absolute; left: 32px; top: 32px; width: 44px; height: 44px; border-radius: 50%; background: #fff; box-shadow: var(--shadow) }
-body[data-mode=browse]:not([data-view=above]) #stick { display: block }
-body:not([data-view=above])[data-mode=browse] #panel:not(.tall) { display: none }
+#tools { position: absolute; z-index: 1; right: calc(12px + var(--r)); bottom: calc(var(--dock, 0px) + 14px); display: grid; gap: 10px; justify-items: end; transition: bottom .24s ease-out }
+#tools button { width: 50px; height: 50px; border-radius: 50%; background: var(--paper); box-shadow: var(--shadow); display: grid; place-items: center }
+#tools svg { width: 25px; height: 25px } #tools .dot { fill: currentColor } .north { fill: var(--red); stroke: none } .south { fill: var(--soft); stroke: none }
+#tools [aria-pressed=true], #tools [aria-expanded=true] { color: #fff; background: var(--blue) }
+body[data-size=tall]:not([data-mode=nav]) #tools { visibility: hidden }
+#legend { position: absolute; right: 60px; bottom: 0; width: 210px; background: var(--paper); border-radius: 16px; padding: 12px 14px; box-shadow: var(--shadow); font-size: 14px; } #legend ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 7px } #legend .use { justify-content: start; gap: 9px; font-size: 14px } #legend .use::before { width: 13px; height: 13px }
+#resume { position: absolute; z-index: 1; left: 50%; translate: -50% 0; bottom: calc(var(--dock, 0px) + 14px); height: 52px; border-radius: 26px; padding: 0 20px 0 15px; background: var(--blue); color: #fff; box-shadow: var(--shadow); display: flex; align-items: center; gap: 8px; font-weight: 700; white-space: nowrap } #resume svg { width: 24px; height: 24px }
 
 #ride { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; background: var(--paper); border-radius: 20px 20px 0 0; box-shadow: var(--shadow); display: flex; align-items: center; gap: 14px; padding: 12px calc(16px + var(--r)) calc(26px + var(--b)) calc(16px + var(--l)) }
 #ride b { display: block; font-size: 26px; font-weight: 800; line-height: 1.1; white-space: nowrap } #ride span { font-size: 14px; color: var(--soft) }
@@ -89,24 +89,21 @@ body:not([data-view=above])[data-mode=browse] #panel:not(.tall) { display: none 
 #load { position: absolute; inset: 0; z-index: 9; background: light-dark(#dff1f4, #17293f); display: grid; place-content: center; gap: 16px; text-align: center; padding: 24px } #load b { font-size: 30px; font-weight: 800; line-height: 1.1 }
 #load progress { width: 240px; height: 8px; justify-self: center; accent-color: var(--blue) } #load p { margin: 0; max-width: 34ch }
 
-@media (min-width: 760px) {
-  #top { right: auto; width: 368px }
-  #panel { left: 12px; right: auto; bottom: 30px; top: 74px; width: 368px; border-radius: 18px; max-height: none !important; padding-top: 18px; padding-bottom: 14px; height: max-content; max-height: calc(100% - 104px) !important }
-  #grip { display: none }
+@media (min-width: 760px), (min-width: 560px) and (max-height: 480px) {
+  #top { right: auto; display: flex; align-items: start } #searchbox { flex: none; width: 368px; margin-right: 0 } #chips { padding: 7px 12px; max-width: calc(100vw - 400px) }
+  #panel, body[data-mode=browse] #panel[data-size] { left: 12px; right: auto; bottom: auto; top: 76px; width: 368px; border-radius: 18px; padding-top: 16px; padding-bottom: 14px; height: auto; max-height: calc(100% - 106px) }
+  [data-size=low] #rows { overflow-y: auto } #panel:not([data-size=tall]) .more { display: block }
+  body[data-size=tall]:not([data-mode=nav]) #tools { visibility: visible }
+  #grip, #back { display: none } #glass { display: block !important }
   #turn { right: auto; width: 400px }
   #ride { left: 50%; right: auto; translate: -50% 0; bottom: 14px; border-radius: 20px; padding: 12px 16px; width: 460px }
-  body[data-view=above]:not([data-mode=nav]) #views { left: calc(50% + 190px) }
-  body[data-mode=nav] #views { bottom: calc(var(--dock) + 26px) }
   #credit { left: 14px }
 }
-@media (max-height: 480px) { #turn b { font-size: 26px } #arrow { width: 44px; height: 44px } #views button { min-height: 38px } }
-@media (max-width: 380px) { #ride { gap: 9px } #ride b, #eta b { font-size: 19px } #end { padding: 0 12px } #views button { padding: 0 13px } }
+@media (max-height: 480px) { #searchbox { width: 300px !important } #chips { max-width: calc(100vw - 330px) !important } #panel { width: 300px !important } .go button { min-height: 48px }  #turn b { font-size: 26px } #arrow { width: 44px; height: 44px } }
+@media (max-width: 380px) { #ride { gap: 9px } #ride b, #eta b { font-size: 19px } #end { padding: 0 12px } }
 
 /* Campus buildings: the dot matches the colour of the roof. */
 .use { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 12px; font-weight: 600 }
 .use::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--use, #8c97a5); box-shadow: 0 0 0 1.5px #fff }
 .use.lab { --use: #e57a6f } .use.classroom { --use: #6f83dd } .use.library { --use: #f0bf45 } .use.office { --use: #4fb783 } .use.canteen { --use: #a77bd8 }
 .use.dormitory { --use: #5aa9e6 } .use.sports { --use: #3fa9ad } .use.hotel { --use: #e07fb4 }
-#legend { position: absolute; z-index: 1; top: calc(72px + var(--t)); left: 0; right: 0; margin: 0; padding: 0 calc(12px + var(--r)) 6px calc(12px + var(--l)); list-style: none; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none }
-#legend .use { flex: none; background: var(--paper); border-radius: 14px; padding: 5px 10px; box-shadow: var(--shadow) }
-@media (min-width: 760px) { #legend { top: 12px; left: 392px; right: 12px; padding: 0; flex-wrap: wrap; overflow: visible } }

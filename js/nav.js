@@ -1,4 +1,4 @@
-// Where the person is and how far along the route: from GPS, a simulated ride or keys.
+// Where the person is and how far along the route: from GPS or a simulated ride.
 import { toWorld, dist, heading, angleDiff, clamp, lerp } from './geo.js';
 
 export class Navigator extends EventTarget {
@@ -52,20 +52,6 @@ export class Navigator extends EventTarget {
     this.target = { x: f.x, z: f.z };
     if (Number.isFinite(f.course) && f.course !== null && this.speed > 0.8) this.want = f.course * Math.PI / 180;
     else if (moved > 4) this.want = heading(prev, f);
-  }
-
-  // Free movement with keys or the on-screen stick.
-  move(dt, forward, turn, top) {
-    if (this.running || this.source === 'gps') return;
-    this.speed = lerp(this.speed, forward * top, 1 - Math.exp(-dt * 3));
-    if (Math.abs(this.speed) < 0.03) this.speed = 0;
-    this.heading += turn * dt * 1.7;
-    if (!this.speed) return;
-    const step = this.speed * dt, h = this.heading;
-    const next = { x: this.pos.x + Math.sin(h) * step, z: this.pos.z - Math.cos(h) * step };
-    const { x0, x1, z0, z1 } = this.world.bounds;
-    if (!this.world.buildingAt(next) || this.world.buildingAt(this.pos)) { this.pos.x = clamp(next.x, x0 - 200, x1 + 200); this.pos.z = clamp(next.z, z0 - 200, z1 + 200); }
-    else this.speed = 0;
   }
 
   update(dt) {
