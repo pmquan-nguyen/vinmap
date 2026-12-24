@@ -2,7 +2,8 @@
 // set per landmark id in data/config.json, for example
 //   [{ "part": "tower", "width": 12, "height": 45, "spire": 14 }, { "part": "columns" }]
 import * as THREE from 'three';
-import { dist, ringArea, heading } from './geo.js';
+import { dist, ringArea, heading, angleDiff } from './geo.js';
+import { box } from './shapes.js';
 
 function add(t, geometry, matrix, slot) {
   const g = geometry.index ? geometry.toNonIndexed() : geometry;
@@ -14,20 +15,25 @@ function add(t, geometry, matrix, slot) {
 }
 
 // Shapes set at map positions, such as a row of statues, are listed as { "at": ... }.
-export function decorate(t, b, lm, { wall, top, gold }) {
+export function decorate(t, b, lm, { wall, top, slot: named }) {
   // Frame: the longest wall gives the building's direction; `front` is the way it faces.
   let long = 0, dir = 0;
   const r = !b.outer ? [] : ringArea(b.outer) > 0 ? b.outer : [...b.outer].reverse();
   r.forEach((p, i) => { const q = r[(i + 1) % r.length], l = dist(p, q); if (l > long) { long = l; dir = heading(p, q); } });
-  const front = Number.isFinite(lm.front) ? lm.front * Math.PI / 180 : null;
-  const turn = front ?? dir + Math.PI / 2;
+  let turn = Number.isFinite(lm.front) ? lm.front * Math.PI / 180 : dir + Math.PI / 2, edge = 0, mid = b.center;
+  if (lm.snap && b.outer) {
+    // Square the front up with the wall that looks that way, and find that wall.
+    const o = box(b.outer), ways = [[o.dx, o.dz, o.w], [-o.dx, -o.dz, o.w], [-o.dz, o.dx, o.h], [o.dz, -o.dx, o.h]].filter(k => k[2] <= Math.min(o.w, o.h) + 0.01).map(([x, z, l]) => ({ a: Math.atan2(x, -z), l }));
+    const best = ways.sort((p, q) => Math.abs(angleDiff(turn, p.a)) - Math.abs(angleDiff(turn, q.a)))[0];
+    turn = best.a; edge = best.l / 2; mid = o.at(0, 0);
+  }
   const at = (part, y, spin = 0) => {
-    const side = part.side || 0, ahead = part.ahead || 0;
+    const side = part.side || 0, ahead = (part.ahead || 0) + edge;
     return new THREE.Matrix4().makeRotationY(-turn + spin).setPosition(
-      b.center.x + Math.cos(turn) * side + Math.sin(turn) * ahead, y, b.center.z + Math.sin(turn) * side - Math.cos(turn) * ahead);
+      mid.x + Math.cos(turn) * side + Math.sin(turn) * ahead, y, mid.z + Math.sin(turn) * side - Math.cos(turn) * ahead);
   };
   for (const part of lm.model) {
-    const w = part.width || 10, d = part.depth || w, h = part.height || 8, y = part.base ?? b.height, slot = { roof: top, gold }[part.color] ?? wall;
+    const w = part.width || 10, d = part.depth || w, h = part.height || 8, y = part.base ?? b.height, slot = part.color === 'roof' ? top : part.color ? named(part.color) : wall;
     if (part.part === 'box') add(t, new THREE.BoxGeometry(w, h, d), at(part, y + h / 2), slot);
     if (part.part === 'sphere') add(t, new THREE.SphereGeometry(w / 2, 24, 16), at(part, y + w / 2), slot);
     if (part.part === 'statue') statue(t, at(part, 0), part.scale || 1, wall);
@@ -36,6 +42,44 @@ export function decorate(t, b, lm, { wall, top, gold }) {
       for (let i = 0; i < part.count; i++) for (const k of [-1, 1])
         statue(t, at({ side: k * part.gap / 2, ahead: part.from + (part.to - part.from) * i / (part.count - 1) }, 0), 1, wall);
     }
+    if (part.part === 'eiffel') eiffel(t, at(part, 0), h, named('trunk'));
+    if (part.part === 'clock') {
+      add(t, new THREE.BoxGeometry(4.6, h * 0.72, 4.6), at(part, h * 0.36), wall); add(t, new THREE.BoxGeometry(5.4, 0.6, 5.4), at(part, h * 0.72), named('slab'));
+      add(t, new THREE.ConeGeometry(3.7, h * 0.3, 4), at(part, h * 0.87, Math.PI / 4), named('villaRed'));
+      for (let i = 0; i < 4; i++) for (const [r, d, c] of [[1.75, 0.16, 'gold'], [1.45, 0.24, 'mark']]) {
+        const g = new THREE.CylinderGeometry(r, r, d, 24); g.rotateX(Math.PI / 2); g.translate(0, 0, 2.35); add(t, g, at(part, h * 0.6, i * Math.PI / 2), named(c));
+        const m = new THREE.BoxGeometry(0.16, 1.2, 0.1); m.translate(0, 0.5, 2.5); if (c === 'mark') { add(t, m, at(part, h * 0.6, i * Math.PI / 2), named('trunk')); const k = new THREE.BoxGeometry(0.9, 0.16, 0.1); k.translate(0.4, 0, 2.5); add(t, k, at(part, h * 0.6, i * Math.PI / 2), named('trunk')); }
+      }
+    }
+    if (part.part === 'bridge') {
+      add(t, new THREE.CylinderGeometry(9, 9, 0.12, 28), at(part, 0.06), named('water'));
+      const n = 12, span = 13;
+      for (let i = 0; i < n; i++) {
+        const u = (i + 0.5) / n * 2 - 1, y0 = 0.35 + 2.1 * (1 - u * u), tilt = new THREE.Matrix4().makeRotationZ(-Math.atan(4.2 * u / (span / 2)));
+        const put = (g, dy, z, c) => { g.applyMatrix4(tilt); g.translate(u * span / 2, y0 + dy, z); add(t, g, at(part, 0), named(c)); };
+        put(new THREE.BoxGeometry(span / n * 1.15, 0.22, 2.4), 0, 0, 'accentClay');
+        for (const z of [-1.2, 1.2]) { put(new THREE.BoxGeometry(span / n * 1.15, 0.14, 0.14), 1, z, 'awn0'); put(new THREE.BoxGeometry(0.14, 1, 0.14), 0.5, z, 'awn0'); }
+      }
+    }
+    if (part.part === 'whale') {
+      const L = part.length, spine = u => 4.6 - 3 * (u * 2 - 0.7) ** 2 * 0.6;
+      for (let i = 0; i < 16; i++) {
+        const u = i / 15, r = 0.5 + 2.9 * Math.sin(Math.PI * Math.min(1, u * 1.15 + 0.08)) ** 1.2, x = (u - 0.5) * L, y0 = Math.max(1.2, spine(u));
+        const v = new THREE.SphereGeometry(0.5, 8, 6); v.translate(x, y0, 0); add(t, v, at(part, 0), named('white'));
+        if (u < 0.75) { const g = new THREE.TorusGeometry(r, 0.13, 6, 18, Math.PI * 1.55); g.rotateZ(-Math.PI * 0.275); g.rotateY(Math.PI / 2); g.translate(x, Math.max(y0 - r, r * 0.72), 0); add(t, g, at(part, 0), named('white')); }
+      }
+      const head = new THREE.ConeGeometry(1.7, 7, 10); head.rotateZ(Math.PI / 2); head.translate(-L / 2 - 2.6, 2.6, 0); add(t, head, at(part, 0), named('white'));
+      for (const z of [-1, 1]) { const f = new THREE.ConeGeometry(1.1, 4.4, 4); f.scale(1, 1, 0.22); f.rotateX(z * 1.1); f.translate(L / 2 + 0.6, 2.4, z * 1.7); add(t, f, at(part, 0), named('white')); }
+    }
+    if (part.part === 'facets') {
+      // Cut-diamond blocks along the front.
+      const n = part.count, w0 = w / n;
+      for (let i = 0; i < n; i++) {
+        const g = new THREE.CylinderGeometry(w0 * 0.32, w0 * 0.7, h, 4, 1); g.rotateY(Math.PI / 4); g.scale(1, 1, d / w0);
+        add(t, g, at({ ...part, side: (part.side || 0) + (i + 0.5 - n / 2) * w0 }, h / 2), named(i % 3 === 1 ? 'accentBlue' : i % 3 ? 'tower3' : 'white'));
+      }
+    }
+    if (part.part === 'screen') add(t, new THREE.BoxGeometry(w, h, 0.6), at(part, y + h / 2), slot);
     if (part.part === 'tower') {
       const s = part.spire || w * 0.9;
       add(t, new THREE.BoxGeometry(w, h - y, d), at(part, (y + h) / 2), wall);
@@ -64,4 +108,17 @@ function statue(t, m, k, slot) {
   const put = (g, y) => add(t, g, m.clone().multiply(new THREE.Matrix4().makeScale(k, k, k)).multiply(new THREE.Matrix4().makeTranslation(0, y, 0)), slot);
   put(new THREE.BoxGeometry(1.3, 1.5, 1.3), 0.75); put(new THREE.CylinderGeometry(0.3, 0.55, 1.7, 9), 2.35);
   put(new THREE.CylinderGeometry(0.42, 0.26, 0.5, 9), 3.3); put(new THREE.SphereGeometry(0.24, 10, 8), 3.8);
+}
+
+function eiffel(t, m, h, slot) {
+  // Four curving legs that meet, two decks and a mast.
+  const half = y => h * 0.2 * Math.exp(-3.1 * y / h) + h * 0.012, n = 9;
+  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) for (let i = 0; i < n; i++) {
+    const y0 = h * 0.88 * i / n, y1 = h * 0.88 * (i + 1) / n, a = new THREE.Vector3(sx * half(y0), y0, sz * half(y0)), b = new THREE.Vector3(sx * half(y1), y1, sz * half(y1));
+    const l = a.distanceTo(b), w = Math.max(0.3, h * 0.055 * (1 - y0 / h)), g = new THREE.BoxGeometry(w, l * 1.04, w);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize())); g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+    add(t, g, m, slot);
+  }
+  for (const [y, k] of [[0.2, 2.5], [0.42, 2.7], [0.86, 5]]) { const w = half(h * y) * k, g = new THREE.BoxGeometry(w, h * 0.022, w); g.translate(0, h * y, 0); add(t, g, m, slot); }
+  const mast = new THREE.ConeGeometry(h * 0.014, h * 0.14, 6); mast.translate(0, h * 0.94, 0); add(t, mast, m, slot);
 }

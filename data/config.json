@@ -73,6 +73,54 @@
         "base": 1.2,
         "color": "roof"
       }
+    ],
+    "paris": [
+      {
+        "part": "eiffel",
+        "height": 30,
+        "open": 16
+      }
+    ],
+    "zurich": [
+      {
+        "part": "clock",
+        "height": 24,
+        "open": 9
+      }
+    ],
+    "zenpark": [
+      {
+        "part": "bridge",
+        "open": 11
+      }
+    ],
+    "whale-square": [
+      {
+        "part": "whale",
+        "length": 26
+      }
+    ],
+    "vincom-mega-mall": [
+      {
+        "part": "facets",
+        "count": 9,
+        "width": 200,
+        "ahead": 1,
+        "height": 16,
+        "depth": 9
+      },
+      {
+        "part": "screen",
+        "width": 30,
+        "height": 12,
+        "ahead": 8,
+        "side": 0,
+        "base": 8,
+        "color": "screen"
+      }
     ]
+  },
+  "faces": {
+    "vincom-mega-mall": "salt-lake"
   }
 }

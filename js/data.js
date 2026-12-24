@@ -25,7 +25,7 @@ export async function loadMap(onProgress = () => {}) {
   const [roads, buildings, areas, places, landmarks] = await Promise.all(['roads', 'buildings', 'areas', 'places', 'landmarks'].map(get));
   setOrigin(...config.origin);
 
-  const map = { config, roads: [], buildings: [], areas: [], trees: [], gates: [], places: [], landmarks: [] };
+  const map = { config, roads: [], buildings: [], areas: [], trees: [], gates: [], stops: [], places: [], landmarks: [] };
 
   for (const { properties: p, geometry } of roads.features)
     for (const l of lines(geometry)) {
@@ -42,7 +42,7 @@ export async function loadMap(onProgress = () => {}) {
       const outer = ring(poly[0]);
       if (outer.length < 3) continue;
       map.buildings.push({
-        id: p.osm_id || p.id, whole: p.part_of_osm_id || p.osm_id, name: p.name || '', name_en: p.name_en || '', kind: p.building || 'yes',
+        id: p.osm_id || p.id, whole: p.part_of_osm_id || p.osm_id, name: p.name || '', name_en: p.name_en || '', kind: p.building || 'yes', campus: !!p.campus, zone: p.zone || null, home: p.home_type || null,
         outer, holes: poly.slice(1).map(ring).filter(r => r.length > 2),
         height: num(p.height) || (levels ? levels * 3.4 + 1 : TYPICAL_HEIGHT[p.building] || 11),
         base: num(p.min_height) || 0, center: centroid(outer),
@@ -52,11 +52,12 @@ export async function loadMap(onProgress = () => {}) {
     if (geometry?.type === 'Point') {
       const at = toWorld(geometry.coordinates);
       if (p.kind === 'tree') map.trees.push(at);
+      if (p.kind === 'bus_stop') map.stops.push({ ...at, name: p.name || '' });
       if (p.kind === 'gate') map.gates.push({ ...at, access: p.access, foot: p.foot, on_road: p.on_road });
     }
     for (const poly of rings(geometry)) {
       const outer = ring(poly[0]);
-      if (outer.length > 2) map.areas.push({ kind: p.kind || 'grass', class: p.class, campus: p.campus, name: p.name || '', name_en: p.name_en || '', outer, holes: poly.slice(1).map(ring).filter(r => r.length > 2) });
+      if (outer.length > 2) map.areas.push({ kind: p.kind || 'grass', id: p.osm_id, class: p.class, campus: p.campus, name: p.name || '', name_en: p.name_en || '', outer, holes: poly.slice(1).map(ring).filter(r => r.length > 2) });
     }
   }
   for (const { properties: p, geometry } of landmarks.features) {
@@ -68,7 +69,18 @@ export async function loadMap(onProgress = () => {}) {
     for (const b of pieces) b.landmark = m;
     m.building = pieces.sort((a, b) => b.height - a.height)[0] || null;
     if (m.building) Object.assign(m, m.building.center);
+    // A cluster of towers sits at the middle of its buildings and lends them its colours.
+    if (p.building_ids) {
+      const own = map.buildings.filter(b => p.building_ids.includes(b.id) || p.building_ids.includes(b.whole));
+      for (const b of own) b.cluster = m;
+      if (own.length) Object.assign(m, { x: own.reduce((s, b) => s + b.center.x, 0) / own.length, z: own.reduce((s, b) => s + b.center.z, 0) / own.length });
+    }
     map.landmarks.push(m);
+  }
+  for (const m of map.landmarks) {
+    const to = map.landmarks.find(o => o.id === config.faces?.[m.id]);
+    if (to) m.snap = true, m.front = Math.atan2(to.x - m.x, m.z - to.z) * 180 / Math.PI;
+    if (m.kind === 'lake') for (const a of map.areas) { if (a.id === m.osm_id) a.color = m.wall_color; if (a.id === m.sand_osm_id) a.color = m.sand_color; }
   }
   for (const { properties: p, geometry } of places.features)
     if (geometry?.type === 'Point') map.places.push({ ...p, id: String(p.id), ...toWorld(geometry.coordinates), lonlat: geometry.coordinates });

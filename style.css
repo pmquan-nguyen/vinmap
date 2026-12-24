@@ -19,6 +19,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round
 #labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none }
 .lb { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 5px; white-space: nowrap; font-size: 13px; font-weight: 600; line-height: 1.2; color: light-dark(#12202e, #fff); text-shadow: 0 0 3px light-dark(#fff, #0b1a33), 0 0 3px light-dark(#fff, #0b1a33), 0 0 5px light-dark(#fff, #0b1a33); padding: 0; min-height: 0; will-change: transform }
 .lb.place { pointer-events: auto; color: var(--redtext) } .lb.landmark { pointer-events: auto; font-weight: 800; font-size: 14px }
+.lb.zone { font-weight: 800; font-size: 17px }
+.lb.stop { font-weight: 500; color: light-dark(#17646b, #9adbe2) }
 .lb.road { font-weight: 500; color: light-dark(#44525f, #c3cedb) }
 .lb.water { font-weight: 600; font-style: italic; color: light-dark(#0b5c70, #a6e1ee) }
 .ic { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--red); color: #fff; display: grid; place-items: center; text-shadow: none; box-shadow: 0 0 0 2px #fff }

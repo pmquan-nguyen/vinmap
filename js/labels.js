@@ -9,6 +9,8 @@ const P = {
 };
 export const icon = kind => `<span class="ic"><svg viewBox="0 0 24 24"><path d="${P[kind] || (['fast_food', 'canteen'].includes(kind) ? P.restaurant : P.other)}"/></svg></span>`;
 
+const short = s => s.length > 28 ? s.slice(0, 26).trimEnd() + '…' : s;
+
 export class Labels {
   constructor(root, onPick) { this.root = root; this.onPick = onPick; this.items = []; this.v = new THREE.Vector3(); }
   set(items) {
@@ -21,7 +23,7 @@ export class Labels {
     const el = document.createElement(it.pick ? 'button' : 'div');
     el.className = 'lb ' + it.type;
     if (it.type === 'place') el.innerHTML = icon(it.data.category);
-    const s = document.createElement('span'); s.textContent = nameOf(it.data); el.append(s);
+    const s = document.createElement('span'); s.textContent = short(nameOf(it.data)); el.append(s);
     if (it.pick) { el.tabIndex = -1; el.onclick = () => this.onPick(it.data); }
     this.root.append(el); it.w = el.offsetWidth; it.h = el.offsetHeight; it.el = el;
   }
@@ -31,7 +33,7 @@ export class Labels {
       let ok = shown < max && it.data !== skip;
       if (ok) {
         const d = Math.hypot(cam.x - it.x, cam.z - it.z, cam.y);
-        ok = above ? d < it.far : it.near && d < it.near && d > 5;
+        ok = above ? d < it.far && d > (it.from || 0) : it.near && d < it.near && d > 5;
         if (ok) {
           this.v.set(it.x, above ? it.y : Math.min(it.y, 4.5), it.z).project(camera);
           ok = this.v.z < 1 && Math.abs(this.v.x) < 1 && Math.abs(this.v.y) < 1;

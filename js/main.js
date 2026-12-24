@@ -27,7 +27,7 @@ async function start() {
 
   const world = new World(map), scene = world.scene;
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 9000); scene.add(camera);
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false;
   let quality = Math.min(devicePixelRatio, 2);
 
   const config = map.config, begin = toWorld(config.start.at);
@@ -85,7 +85,7 @@ async function start() {
       controls.update();
       if (controls.target.y) { camera.position.y -= controls.target.y; controls.target.y = 0; }
       const d = camera.position.distanceTo(controls.target);
-      camera.near = Math.max(1, d / 60); world.follow(camera, controls.target, clamp(d * 0.8, 160, 1000));
+      camera.near = Math.max(1, d / 60); camera.far = 9000; world.follow(camera, controls.target, clamp(d * 0.8, 160, 1000));
       marker.g.position.set(nav.pos.x, 0, nav.pos.z); marker.g.rotation.y = -nav.heading;
       marker.g.scale.setScalar(Math.max(3, d * 0.021));
       line.update(now / 1000, Math.max(5, d * 0.0105), nav.running ? nav.at : 0, true);
@@ -97,7 +97,7 @@ async function start() {
       const lean = drive ? 0.11 : 0.06;
       camera.position.set(nav.pos.x - Math.sin(nav.heading) * (drive ? 0.6 : 0), eye, nav.pos.z + Math.cos(nav.heading) * (drive ? 0.6 : 0));
       camera.rotation.set(-lean + s.pitch, -h, 0, 'YXZ');
-      camera.near = 0.1;
+      camera.near = 0.1; camera.far = 1750;
       world.follow(camera, { x: nav.pos.x + Math.sin(h) * 90, z: nav.pos.z - Math.cos(h) * 90 }, 170);
       line.update(now / 1000, drive ? 1.8 : 1.1, nav.running ? nav.at - 1 : 0, false);
     }
@@ -111,18 +111,29 @@ async function start() {
   function buildLabels() {
     const items = [], roof = p => { const b = world.buildingAt(p); return b ? b.height : 0; };
     for (const p of map.places) { p.roof = roof(p); if (p.inside?.startsWith('Vincom')) continue; items.push({ type: 'place', data: p, x: p.x, z: p.z, y: p.roof + 3, rank: 50 + (p.data_confidence || 0), far: 1500, near: 130, pick: true }); }
-    for (const l of map.landmarks) { l.category = 'landmark'; l.roof = Math.max(l.building?.height || 0, Number(l.height) || 0); items.push({ type: 'landmark', data: l, x: l.x, z: l.z, y: l.roof + 4, rank: 80, far: 6000, near: 0, pick: true }); }
-    const seen = new Set(map.landmarks.map(l => plain(l.name)));
+    for (const l of map.landmarks) {
+      const site = l.kind === 'construction_site', cluster = l.kind === 'tower_cluster', lake = l.kind === 'lake', crane = site && map.areas.find(a => a.id === l.osm_id)?.crane;
+      if (crane) Object.assign(l, crane);
+      l.category = 'landmark'; l.roof = crane ? 60 : cluster ? 8 : Math.max(l.building?.height || 0, Number(l.height) || 0);
+      items.push({ type: cluster ? 'zone' : lake ? 'water' : 'landmark', data: l, x: l.x, z: l.z, y: cluster ? 95 : l.roof + (lake ? 0 : 4), rank: cluster ? 78 : lake ? 40 : l.id === 'vinuni-tower' || l.id === 'vincom-mega-mall' ? 90 : site ? 45 : 60,
+        from: cluster ? 600 : 0, far: /^(vinuni-(building|sports|stand|rose|front|stadium)|vinschool|hai-au-parking)/.test(l.id) ? 1100 : 6000, near: 0, pick: !lake });
+    }
+    const seen = new Set(map.landmarks.flatMap(l => [l.name, l.name_en].map(plain))), lakes = new Set(map.landmarks.map(l => l.osm_id));
     for (const b of map.buildings) {
       if (!b.name || seen.has(plain(b.name))) continue;
       seen.add(plain(b.name));
       const d = { id: 'b:' + b.id, name: b.name, name_en: b.name_en, category: 'building', ...b.center, roof: b.height };
       buildings.push(d); items.push({ type: 'building', data: d, x: d.x, z: d.z, y: b.height + 2, rank: 20 + b.height / 100, far: 700, near: 0, pick: false });
     }
+    // Neighbourhood names, placed at the middle of what carries the name.
+    const groups = new Map(), join = (n, p) => { if (!groups.has(n)) groups.set(n, []); groups.get(n).push(p); };
+    for (const r of map.roads) { const m = r.name.match(/^(Ngọc Trai|San Hô|Sao Biển|Hải Âu|Biển Hồ) \d/); if (m) join('Khu ' + m[1], r.pts[r.pts.length >> 1]); }
+    for (const [name, p] of groups) items.push({ type: 'zone', data: { name, name_en: name.replace('Khu ', '') }, x: p.reduce((a, q) => a + q.x, 0) / p.length, z: p.reduce((a, q) => a + q.z, 0) / p.length, y: 12, rank: 70, from: 750, far: 6000, near: 0 });
+    for (const p of map.stops) if (p.name) items.push({ type: 'stop', data: p, x: p.x, z: p.z, y: 3.4, rank: 12, far: 330, near: 90 });
     const roads = new Map();
     for (const r of map.roads) if (r.name && !r.walkOnly) for (let i = 1; i < r.pts.length; i++) { const l = dist(r.pts[i - 1], r.pts[i]); if (l > (roads.get(r.name)?.l || 25)) roads.set(r.name, { l, a: r.pts[i - 1], b: r.pts[i] }); }
     for (const [name, { a, b }] of roads) items.push({ type: 'road', data: { name }, x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, y: 0, rank: 10, far: 900 });
-    for (const a of map.areas) if (a.name && a.kind === 'water') { const c = a.outer.reduce((m, p) => ({ x: m.x + p.x / a.outer.length, z: m.z + p.z / a.outer.length }), { x: 0, z: 0 }); items.push({ type: 'water', data: a, ...c, y: 0, rank: 30, far: 3000 }); }
+    for (const a of map.areas) if (a.name && a.kind === 'water' && !lakes.has(a.id)) { const c = a.outer.reduce((m, p) => ({ x: m.x + p.x / a.outer.length, z: m.z + p.z / a.outer.length }), { x: 0, z: 0 }); items.push({ type: 'water', data: a, ...c, y: 0, rank: 30, far: 3000 }); }
     labels.set(items);
   }
   const buildings = [];
@@ -184,6 +195,7 @@ async function start() {
     card.replaceChildren(head, modes, go);
     if (!r) card.append(el('p', 'note', t('noRoute')));
     else if (r.gate) card.append(el('p', 'note', t('gate')));
+    if (p.status) card.append(el('p', 'note', t(p.kind === 'construction_site' ? 'site' : 'unfinished')));
     if (p.location_confidence === 'approximate') card.append(el('p', 'note', t('approx') + (p.location_note ? `. ${p.location_note}` : '')));
     card.append(info);
   }
@@ -329,7 +341,9 @@ async function start() {
     if (!force && !nav.running && !walking && nav.source !== 'gps' && now > awake) return;
     nav.update(dt);
     if (s.dest) sign.text(nameOf(s.dest), metres(nav.running ? nav.left + nav.route.lastLeg : nav.route ? nav.route.length + nav.route.lastLeg : dist(nav.pos, s.dest)));
-    cameraFrame(dt, now); renderer.render(scene, camera);
+    cameraFrame(dt, now);
+    if (world.shadowDirty) { renderer.shadowMap.needsUpdate = true; world.shadowDirty = false; }
+    renderer.render(scene, camera);
     const clearBoxes = [];
     if (s.dest) { const v = sign.sprite.getWorldPosition(new THREE.Vector3()).project(camera), w = sign.sprite.scale.x / (2 * Math.tan(camera.fov / 2 * RAD) * camera.position.distanceTo(sign.g.position)) * H; if (v.z < 1) { const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H; clearBoxes.push([x - w / 2, y - w * 0.375, x + w / 2, y]); } }
     labels.update(camera, W, H, s.view === 'above', s.dest, clearBoxes);
