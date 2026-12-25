@@ -40,6 +40,8 @@ Then open http://localhost:8000. Browsers give a page the GPS position only on `
 | `data/*.json` | map data, made by `tools/prepare_data.py` |
 | `vendor/` | Three.js r186 (MIT) |
 
+Photos of shops: `python3 tools/add_photos.py PHOTO_DIR` takes one folder for each shop and writes `img/places/` and `data/photos.json`. Only photos that may be public.
+
 To update the data: `python3 tools/prepare_data.py SOURCE_DIR data/`, then `python3 tools/merge_shops.py SHOP_MODELS_DIR`, which writes the shop models in `tour/` and their sizes in `data/shops.json`
 
 ## What to know about the data

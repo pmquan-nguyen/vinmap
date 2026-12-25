@@ -237,6 +237,37 @@ async function start() {
   // Places with a 3D model to visit. The tour is a page of its own, so the map loads only this list of ids.
   let tours = new Set();
   fetch('tour/ids.json').then(r => r.ok ? r.json() : []).then(ids => { tours = new Set(ids); if (s.mode === 'preview') paint(); }).catch(() => {});
+  // Real photos of the shops, and for every shop its page on Google Maps, where people post theirs.
+  let album = {};
+  fetch('data/photos.json').then(r => r.ok ? r.json() : {}).then(a => { album = a; if (s.mode === 'preview') paint(); }).catch(() => {});
+  const CAMERA = '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="M4 17l5-4 3.5 3 3.5-4 4.5 5"/></svg>';
+  function mapsLink(p, cls) {
+    const where = p.address || '', a = el('a', cls); a.innerHTML = CAMERA; a.append(el('span', '', t('photosOn')));
+    a.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([p.name, where, /ocean park|gia lam/.test(plain(where)) ? '' : 'Vinhomes Ocean Park, Gia Lâm'].filter(Boolean).join(', '));
+    a.target = '_blank'; a.rel = 'noopener noreferrer'; return a;
+  }
+  function photoStrip(p) {
+    const shots = album[p.id]; if (!shots?.length) return mapsLink(p, 'maps');
+    const strip = el('div', 'strip'); strip.setAttribute('role', 'group'); strip.setAttribute('aria-label', t('photos'));
+    shots.forEach((q, i) => {
+      const b = el('button'), im = new Image(q.w, q.h); im.src = `img/places/${p.id}/${i + 1}s.webp`; im.alt = `${nameOf(p)}, ${t('photoN', i + 1, shots.length)}`; im.loading = 'lazy'; im.draggable = false;
+      b.append(im); b.onclick = () => { if (performance.now() > ignoreClick) openViewer(p, i, b); }; strip.append(b);
+    });
+    strip.append(mapsLink(p, 'tile')); return strip;
+  }
+  let viewedFrom = null;
+  function openViewer(p, i, from) {
+    const shots = album[p.id], slides = $('slides'), caption = () => {
+      const n = clamp(Math.round(slides.scrollLeft / Math.max(1, slides.clientWidth)), 0, shots.length - 1), q = shots[n];
+      const text = [nameOf(p), t('photoN', n + 1, shots.length)].join(' · '); $('caption').replaceChildren(text);
+      if (q.credit) { const c = el(q.url ? 'a' : 'span', '', '© ' + [q.credit, q.license].filter(Boolean).join(', ')); if (q.url && /^https:/.test(q.url)) { c.href = q.url; c.target = '_blank'; c.rel = 'noopener noreferrer'; } $('caption').append(el('br'), c); }
+    };
+    slides.replaceChildren(...shots.map((q, k) => { const f = el('div'), im = new Image(); im.src = `img/places/${p.id}/${k + 1}.webp`; im.alt = `${nameOf(p)}, ${t('photoN', k + 1, shots.length)}`; im.loading = Math.abs(k - i) < 2 ? 'eager' : 'lazy'; im.draggable = false; f.append(im); return f; }));
+    viewedFrom = from; $('viewerClose').setAttribute('aria-label', t('close')); $('viewer').hidden = false; slides.onscroll = caption; slides.scrollLeft = i * slides.clientWidth; caption(); $('viewerClose').focus();
+  }
+  function closeViewer() { if ($('viewer').hidden) return; $('viewer').hidden = true; $('slides').replaceChildren(); viewedFrom?.focus(); }
+  $('viewerClose').onclick = closeViewer; $('slides').onclick = e => { if (e.target.tagName !== 'IMG') closeViewer(); };
+  addEventListener('keydown', e => { if ($('viewer').hidden) return; if (e.key === 'Escape') closeViewer(); const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); $('slides').scrollBy({ left: d * $('slides').clientWidth, behavior: calm.matches ? 'auto' : 'smooth' }); } });
   function paintCard() {
     const p = s.dest, card = $('card'), r = nav.route;
     const head = el('div', 'head'), box = el('div'), x = el('button', 'x'); x.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg>'; x.setAttribute('aria-label', t('close')); x.onclick = clear;
@@ -254,6 +285,7 @@ async function start() {
     const info = el('dl'), more = el('div', 'more');
     for (const [k, v] of [['address', p.address], ['floor', p.floor], ['hours', p.opening_hours], ['phone', p.phone]]) if (v) { const d = el('div'); d.append(el('dt', '', t(k)), el('dd', '', v)); info.append(d); }
     card.replaceChildren(head, from, modes);
+    if (p.shop) head.after(photoStrip(p));
     if (p.at && !gps) { const b = el('button', 'fromHere', t('asStart')); b.onclick = startHere; modes.after(b); }
     if (p.category === 'street') card.append(el('p', 'note', t('midStreet')));
     if (p.at && r?.lastLeg > 60) card.append(el('p', 'note', t('farRoad', metres(r.lastLeg))));
@@ -420,7 +452,7 @@ async function start() {
   new ResizeObserver(layout).observe(body);
   // Drag the panel by its handle or heading, or tap the handle to open and close it.
   let pull = null;
-  const pullable = e => !wide() && s.mode !== 'nav' && !e.target.closest('#rows, .modes, .go, .x, .from button') && !(s.mode === 'preview' && size() === 'tall' && e.target.closest('.more'));
+  const pullable = e => !wide() && s.mode !== 'nav' && !e.target.closest('#rows, .strip, .maps, .modes, .go, .x, .from button') && !(s.mode === 'preview' && size() === 'tall' && e.target.closest('.more'));
   $('panel').addEventListener('pointerdown', e => { if (e.isPrimary && pullable(e)) pull = { id: e.pointerId, y: e.clientY, at: e.clientY, h: $('panel').offsetHeight, t: e.timeStamp }; });
   addEventListener('pointermove', e => {
     if (!pull || e.pointerId !== pull.id) return;

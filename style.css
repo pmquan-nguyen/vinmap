@@ -128,3 +128,14 @@ body.play #tools { bottom: calc(var(--dock, 0px) + 130px) }
 @media (max-height: 480px) { #stunts { grid-template-columns: auto auto } #tilt { grid-row: 1; grid-column: 1 / -1; align-self: end } #stunts > button, .pair button { padding: 0 11px 0 9px; font-size: 14px; gap: 5px } #wheel { grid-row: 1; grid-column: 1 / -1; margin-left: 110px } body.play #tools { grid-auto-flow: column; right: calc(110px + var(--r)); bottom: calc(var(--dock, 0px) + 14px) } }
 
 .fromHere { display: block; color: var(--bluetext); font-weight: 600; font-size: 15px; padding: 0; margin: 2px 0 4px }
+
+/* Photos of a shop: a strip to swipe on its card, and one photo at a time over the whole screen. */
+.maps { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 8px; padding: 0 16px 0 12px; border-radius: 22px; background: var(--tint); color: var(--bluetext); font-weight: 600; font-size: 15px; text-decoration: none } .maps svg { width: 22px; height: 22px }
+.strip { display: flex; gap: 8px; margin: 10px -16px 2px; padding: 0 16px; overflow-x: auto; overscroll-behavior: contain; touch-action: pan-x; scrollbar-width: none } .strip::-webkit-scrollbar { display: none }
+.strip button, .strip .tile { flex: none; height: 112px; padding: 0; border-radius: 14px; overflow: hidden; background: var(--tint) } .strip img { display: block; height: 112px; width: auto; max-width: 220px; object-fit: cover }
+.strip .tile { width: 112px; display: grid; place-content: center; justify-items: center; gap: 6px; padding: 8px; text-align: center; color: var(--bluetext); font-weight: 600; font-size: 13px; line-height: 1.25; text-decoration: none } .tile svg { width: 26px; height: 26px }
+#viewer { position: absolute; inset: 0; z-index: 8; background: #0a0f14; color: #fff } #slides { position: absolute; inset: 0; display: flex; overflow-x: auto; overscroll-behavior: contain; scroll-snap-type: x mandatory; touch-action: pan-x; scrollbar-width: none } #slides::-webkit-scrollbar { display: none }
+#slides div { flex: none; width: 100%; height: 100%; display: grid; place-items: center; scroll-snap-align: center; scroll-snap-stop: always } #slides img { max-width: 100%; max-height: 100%; object-fit: contain; min-height: 0 }
+#caption { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 26px 18px calc(16px + var(--b)); font-size: 15px; text-align: center; background: linear-gradient(#0000, #000b); pointer-events: none } #caption a { color: #a9c8ff; pointer-events: auto }
+#viewerClose { position: absolute; top: calc(12px + var(--t)); right: calc(12px + var(--r)); width: 48px; height: 48px; border-radius: 50%; background: #0009; display: grid; place-items: center } #viewerClose svg { width: 22px; height: 22px }
+@media (max-height: 640px) { .strip button, .strip .tile, .strip img { height: 82px } .strip .tile { font-size: 12px; gap: 2px } }
