@@ -1,0 +1,9 @@
+{
+  // Cloudflare Worker that serves the site. Only dist/ goes public, never the repository itself.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vinmap",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "build": { "command": "npm run build" },
+  "assets": { "directory": "./dist" }
+}
