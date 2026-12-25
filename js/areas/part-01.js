@@ -7,7 +7,7 @@ const CAMPUS = { tower: 'w896414917', base: 'w896414915', porch: 'w896414898' };
 export default {
   id: 'part-01',
   colors: {
-    towerStone: ['#f7f5ef', '#62e0c4'], towerTrim: ['#ffffff', '#a5f4e0'], lantern: ['#f7f5ef', '#7fe3d4'], spire: ['#a8987a', '#b48fc9'], spireRib: ['#ffffff', '#d3b4e6'], porchStone: ['#f7f5ef', '#e6bd80'], porchLight: ['#dedad0', '#ffe2a0'],
+    towerStone: ['#f7f5ef', '#ffd68c'], towerTrim: ['#ffffff', '#ffe6a3'], lantern: ['#f7f5ef', '#ffd272'], spire: ['#a8987a', '#e6ab4c'], spireRib: ['#ffffff', '#ffdf98'], porchStone: ['#f7f5ef', '#e6bd80'], porchLight: ['#dedad0', '#ffe2a0'],
     crown: ['#bfe0e6', '#2f7bff'], crownRail: ['#e4eef2', '#8fc4ff'], hall: ['#eceae8', '#c2bdcc'], hallTrim: ['#ffffff', '#ffffff'], hallGlass: ['#5b7482', '#46566c'], hallBright: ['#8fb3bf', '#a9c9c6'], hallRed: ['#a63a3c', '#7d2f38'], uplight: ['#eceae8', '#ffa64a'], hallFoot: '#6c7177',
     wave: ['#eeeae4', '#cfc6bd'], waveEdge: ['#ffffff', '#fff4df'], soffit: ['#c98a55', '#d98f4e'], ensGlass: ['#8fb7bd', '#ffdc9c'], ensFrame: ['#5d6a6e', '#6b5a44'], planter: ['#5f9a4c', '#4b7a40'], door: ['#b5622c', '#c9702f'], doorGlass: ['#e9cf9f', '#ffe0a0'], plaster: ['#fbf8f2', '#c9bda8'], glazed: ['#c4e0dd', '#ffe6b0'], rail: '#33373b',
     stone: ['#f7f5ef', '#7c8297'], shade: ['#dedad0', '#666b7d'], trim: ['#ffffff', '#8d93a8'], pane: ['#5f7c8d', '#ffe3a6'], dark: ['#48606f', '#ffd38a'],

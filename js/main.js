@@ -1,3 +1,4 @@
+import { followDaylight } from './daylight.js';
 import * as THREE from 'three';
 import { loadMap } from './data.js';
 import { World } from './world.js';
@@ -596,11 +597,8 @@ async function start() {
   $('rate').onclick = () => { nav.rate = { 1: 2, 2: 4, 4: 1 }[nav.rate]; paintRide(); };
   $('end').onclick = finish;
 
-  // Day or night follows the theme of the device or the page.
-  const dark = matchMedia('(prefers-color-scheme: dark)');
-  let night = null;
-  const theme = () => { const want = document.documentElement.dataset.theme, n = want ? want === 'dark' : dark.matches; if (n !== night) { night = n; world.setNight(n); venues.night(n); wake(); } };
-  dark.addEventListener('change', theme); new MutationObserver(theme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); theme();
+  // The light over the map follows the real time of day, and the panels and labels follow the map.
+  followDaylight(k => { document.documentElement.dataset.theme = k > 0.5 ? 'dark' : 'light'; world.setNight(k); venues.night(k > 0.3); wake(); });
 
   // ---------- main loop ----------
   let last = performance.now(), frames = 0, slow = 0, paintAt = 0;
