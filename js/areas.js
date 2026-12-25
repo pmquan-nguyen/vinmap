@@ -11,11 +11,11 @@ const count = t => t.pos.length / 9;
 const sizes = b => new Map([...b.tiles].map(([k, t]) => [k, t.pos.length]));
 const undo = (b, was) => { for (const [k, t] of b.tiles) { const n = (was.get(k) || 0) / 3; t.pos.length = t.nor.length = n * 3; t.uv.length = n * 2; t.slot.length = n; } };
 
-export function buildAreas(world) {
+export function buildAreas(world, parts = PARTS) {
   const { map } = world, byId = new Map(), out = world.areas = { far: new Bucket(), near: new Bucket(), under: [], over: [], walls: [], signs: [], stats: {} };
   for (const b of map.buildings) for (const k of new Set([b.id, b.whole])) if (k) byId.set(k, [...(byId.get(k) || []), b]);
   const pieces = id => byId.get(id) || [];
-  for (const part of PARTS) {
+  for (const part of parts) {
     const S = out.stats[part.id] = { far: 0, near: 0, paint: 0, signs: 0, problems: [] }, problem = m => { if (S.problems.length < 40) S.problems.push(m); };
     const mine = { under: [], over: [], walls: [], signs: [], styles: [], gone: [] };
     for (const [name, c] of Object.entries(part.colors || {})) { const [day, night] = [c].flat(); world.customColors.set(part.id + name, day); if (night) world.customNight.set(part.id + name, night); }

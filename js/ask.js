@@ -142,10 +142,11 @@ export function rank(places, wish, { open, secs }) {
 }
 
 // ---------- where a shop's data comes from ----------
-export const sourceOf = p => ({ ov: 'overture', osm: 'osm', vincom: 'vincom', campus: 'vinuni', ensora: 'news', web: 'web' })[p.id.split('-')[0]] || 'other';
+export const sourceOf = p => ({ ov: 'overture', osm: 'osm', vincom: 'vincom', campus: 'vinuni', ensora: 'news', web: 'web', tq: 'registry' })[p.id.split('-')[0]] || 'other';
 // Nobody has checked the shops on site, so there is no "certain".
 export function trustOf(p) {
   const s = sourceOf(p), c = p.data_confidence;
   if (s === 'overture') return c >= 0.9 && p.location_confidence === 'exact' ? 'good' : c < 0.6 ? 'low' : 'fair';
-  return s === 'vincom' ? 'good' : 'fair';
+  // The commune's list proves a registration, not that the shop is still open, and its positions are estimated from the address.
+  return s === 'vincom' ? 'good' : s === 'registry' ? 'low' : 'fair';
 }

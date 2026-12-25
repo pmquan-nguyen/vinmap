@@ -4,13 +4,13 @@ import { reply, readBody, brake } from './guard.js';
 import { scrub, cleanWish, allergyIn, KINDS, CUISINES } from '../js/ask.js';
 
 const MODEL = '@cf/google/gemma-4-26b-a4b-it';
-const PROMPT = `You turn a question about food in Ocean Park 1, Hanoi into search terms. The question is in Vietnamese (with or without accents, with slang) or English. Answer with one JSON object and nothing else.
+const PROMPT = `You turn a question about food in Ocean Park 1 and Trâu Quỳ, Hanoi into search terms. The question is in Vietnamese (with or without accents, with slang) or English. Answer with one JSON object and nothing else.
 Keys:
 "dishes": up to 4 dishes, drinks or shop names the person asks for, in Vietnamese with accents as a shop would write them on its sign ("phở", "bún chả", "trà sữa"). Keep shop names as written. [] if none is named.
 "also": up to 6 further dishes that fit the mood, weather, time or diet when no dish is named ("trời lạnh" → "lẩu", "phở", "cháo"). [] if a dish is named.
 "kinds": matching kinds, best first, from: ${KINDS.join(', ')}. "noodle" covers phở, bún, mì and cháo; "store" is a convenience store; "tray" is a canteen; "meal" is any other restaurant.
 "cuisines": from: ${CUISINES.join(', ')}. Only if asked for.
-"near": the place named in the question, as written ("VinUni", "Vincom", "S2.05"); "me" for "near me"; "" if none.
+"near": the place named in the question, as written ("VinUni", "Vincom", "S2.05", "Trâu Quỳ"); "me" for "near me"; "" if none.
 "open": true only if it must be open right now ("còn mở", "bây giờ", "open now"), not for a later time such as "tối nay".
 "price": true if they care about price.
 "allergy": true if they mention an allergy, an intolerance or a food that makes them ill. Never put that food in "dishes".

@@ -6,9 +6,9 @@ export const TILE = 300;
 
 // Collects triangles per tile, then turns each tile into one mesh.
 export class Bucket {
-  constructor() { this.tiles = new Map(); }
+  constructor(size = TILE) { this.tiles = new Map(); this.size = size; }
   tile(p) {
-    const k = Math.floor(p.x / TILE) + ',' + Math.floor(p.z / TILE);
+    const k = Math.floor(p.x / this.size) + ',' + Math.floor(p.z / this.size);
     if (!this.tiles.has(k)) this.tiles.set(k, { pos: [], nor: [], uv: [], slot: [] });
     return this.tiles.get(k);
   }

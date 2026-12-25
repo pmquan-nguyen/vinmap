@@ -64,3 +64,8 @@ test('the server answers only its own paths and methods', async () => {
   const go = async (path, method = 'GET') => { const r = await worker.fetch(new Request('https://map.test' + path, { method }), {}); return [r.status, await r.json()]; };
   assert.deepEqual(await go('/api/status'), [200, { ai: false, reports: false }]); assert.equal((await go('/api/nothing'))[0], 404); assert.equal((await go('/api/ask'))[0], 405); assert.equal((await go('/api/status', 'POST'))[0], 405);
 });
+test('Trâu Quỳ is a place, not a buffalo dish, and its listed shops say where they come from', async () => {
+  const more = JSON.parse(await readFile(new URL('../data/trau-quy/places.json', import.meta.url))).features.map(f => f.properties);
+  const w = readWish('quán phở ở Trâu Quỳ', [...spots, { names: ['Trâu Quỳ'], x: 3, z: 3 }], more.map(p => p.name)); assert.deepEqual(w.dishes, ['phở']); assert.equal(w.near, 'Trâu Quỳ');
+  const listed = more.find(p => p.id.startsWith('tq-')); assert.equal(sourceOf(listed), 'registry'); assert.equal(trustOf(listed), 'low'); assert.ok(more.every(p => sourceOf(p) !== 'other'));
+});
