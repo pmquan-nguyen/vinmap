@@ -34,7 +34,7 @@ async function start() {
     if (s.floor === n) return; if (s.model) { for (const g of [s.model.group, s.model.labels]) { scene.remove(g); dispose(g); } }
     s.floor = n; s.model = new Floor(n); s.walk = new Walk(s.model); mark(s.model.group, s.marks); scene.add(s.model.group, s.model.labels); show(); s.steps = null; wake();
   }
-  function show() { const above = s.mode === 'above'; s.model.labels.visible = me.visible = above; for (const g of s.model.group.children) if (g.userData.kind === 'led') g.visible = !above; }
+  function show() { const above = s.mode === 'above'; scene.background.set(!above && PLAN.sky || '#22304a'); s.model.labels.visible = me.visible = above; for (const g of s.model.group.children) if (g.userData.kind === 'led') g.visible = !above; }
   function stand(n, x, z, tx, tz) { toFloor(n); const p = s.walk.near(x, z, 6) || { x, z }; s.x = p.x; s.z = p.z; s.y = s.walk.y(p.x, p.z) + EYE; if (tx !== undefined) { s.yaw = Math.atan2(tx - p.x, p.z - tz); s.pitch = -0.02; } s.steps = null; follow(); paint(); }
   // Up or down a stair or lift: you come out at the same spot on the other floor.
   // Where a stair or lift is on floor f; a long stair ends elsewhere: at { floor: [x, z] }.

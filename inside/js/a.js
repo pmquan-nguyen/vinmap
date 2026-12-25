@@ -5,7 +5,7 @@ import * as study from './a-rooms.js';
 
 const shell = [[0, 0, 74, 0], [0, 0, 0, 40], [74, 0, 74, 40], [0, 40, 25, 40], [51, 40, 74, 40], [25, 21, 25, 40], [51, 21, 51, 40]];
 export default {
-  name: 'Tòa A', title: 'Tòa A, Thư viện', size: { w: 74, d: 40 }, glass: 3.4, pane: '#dfe8ec', named: true,
+  name: 'Tòa A', title: 'Tòa A, Thư viện', size: { w: 74, d: 40 }, glass: 3.4, pane: '#dfe8ec', sky: '#dfe8ec', named: true,
   floors: { 1: [common.floor1, study.floor1, { walls: [...shell, [25, 21, 51, 21, [[46.5, 1.8, 'office', 'Sân trong']], 'glass']] }], 2: [common.floor2, study.floor2, { walls: [...shell, [25, 21, 51, 21, [], 'glass']] }] },
   // The timber stair of the learning theatre: its foot on floor 1, its head on floor 2.
   links: [{ name: 'Cầu thang gỗ', x: 35, z: 11.5, at: { 2: [49.5, 11.5] } }],

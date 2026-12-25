@@ -27,7 +27,7 @@ export const LOOKS = {
 
 // What a building module exports as its default:
 // name, title, size { w, d }, floors { 1: [parts], ... }, links, about [[heading, text], ...],
-// and if wanted: words [photographed, not photographed], pane { paint } of the windows, named (rooms without a number are listed too), extra(floor).
+// and if wanted: words [photographed, not photographed], pane (paint of the windows), sky (what lies behind clear glass), named (rooms without a number are listed too), extra(floor).
 // A part has any of: rooms, walls, fire, sights, looks, surfaces, detail(floor).
 // rooms: [code, look, x0, z0, x1, z1, name, seen]. Where rooms overlap, the first one wins. seen: photographed.
 // walls: [x0, z0, x1, z1, doors, kind]. Doors: [where along the wall, width, kind, code or name of the room whose sign it carries].
