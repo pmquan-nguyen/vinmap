@@ -1,12 +1,12 @@
 // POST api/report { place, kind, note } → { ok }. Reports go to a private D1 database that only the site's owner can open.
 // Only what the person typed is kept: no address, no position, no device.
-import { reply, readBody, brake } from '../../server/guard.js';
-import { scrub } from '../../js/ask.js';
+import { reply, readBody, brake } from './guard.js';
+import { scrub } from '../js/ask.js';
 
 const REASONS = ['closed', 'hours', 'position', 'other'], A_DAY = 300, busy = brake(5);
 const TABLE = 'CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY, at TEXT NOT NULL, place TEXT NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL, note TEXT NOT NULL)';
 
-export async function onRequestPost({ request, env }) {
+export async function post({ request, env }) {
   if (!env.DB) return reply({ error: 'off' }, 503);
   const { body, refuse } = await readBody(request); if (refuse) return refuse;
   if (busy(request)) return reply({ error: 'busy' }, 429);

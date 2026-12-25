@@ -1,4 +1,4 @@
-// Shared by the functions in functions/api/. Nothing here stores who is asking.
+// Shared by ask.js, report.js and status.js. Nothing here stores who is asking.
 export const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' } });
 
 // Only this site's own pages may call. Gives the parsed body, or a refusal to send back.

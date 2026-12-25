@@ -46,7 +46,7 @@ Then open http://localhost:8000. Browsers give a page the GPS position only on `
 | `js/find.js` | reads coordinates and map links typed in the search box |
 | `js/ask.js` | food finder without page code: reads a question by keywords, checks the AI's answer, removes positions, ranks the shops |
 | `js/assistant.js` | the finder's window and its text, the question before GPS, the privacy page, the report form |
-| `functions/api/` | the small server on Cloudflare Pages: `ask`, `report`, `status`. `server/guard.js` is shared by them |
+| `server/worker.js` | the small server on Cloudflare: `/api/ask`, `/api/report` and `/api/status`, one file each in `server/` |
 | `js/hours.js` | reads opening hours and tells whether a shop is open now, in Vietnam time |
 | `js/gestures.js` | the camera over the map, and touch, mouse and wheel |
 | `js/overlay.js`, `js/labels.js` | route line, destination sign, handlebars, map labels |
@@ -61,14 +61,16 @@ To update the data: `python3 tools/prepare_data.py SOURCE_DIR data/`, then `pyth
 
 ## AI and reports
 
-These run only on Cloudflare Pages, which picks up `functions/` by itself. There is no key anywhere. In the Pages project, under Settings > Bindings, add these and deploy again:
+These run in the Cloudflare Worker `server/worker.js`, beside the static site. `wrangler.jsonc` binds what it needs, and there is no key anywhere:
 
-| binding | variable name | turns on |
+| binding | name | turns on |
 |---|---|---|
 | Workers AI | `AI` | AI in the food finder |
-| D1 database | `DB` | the "Báo sai" button. The `reports` table is made with the first report; read it in the D1 console |
+| D1 database | `DB` | the "Báo sai" button. Cloudflare makes the database on the first deploy and the `reports` table is made with the first report; read it in the D1 console |
 
-- The AI (`MODEL` in `functions/api/ask.js`, or the variable `AI_MODEL`) only turns a question into search terms. `cleanWish()` drops everything else, and `rank()` picks shops from `data/places.json`, so the AI can't invent one. If it fails or the free daily allowance is used up, the page uses keywords.
+Previews get only what the `previews` block lists: the AI, but no database, so reports from a preview can't mix with real ones and the button is hidden there.
+
+- The AI (`MODEL` in `server/ask.js`, or the variable `AI_MODEL`) only turns a question into search terms. `cleanWish()` drops everything else, and `rank()` picks shops from `data/places.json`, so the AI can't invent one. If it fails or the free daily allowance is used up, the page uses keywords.
 - Never add a position to what `api/ask` sends. `scrub()` also removes coordinates, links, phone numbers and mail addresses that people type. Keep the privacy page (`p_...` texts in `js/assistant.js`) true when any of this changes.
 - Tests: `node --test tests/*.mjs`
 

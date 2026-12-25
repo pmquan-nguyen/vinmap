@@ -3,8 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { readWish, rank, scrub, cleanWish, emptyWish, says, trustOf, sourceOf } from '../js/ask.js';
-import { onRequestPost as askApi } from '../functions/api/ask.js';
-import { onRequestPost as reportApi } from '../functions/api/report.js';
+import { post as askApi } from '../server/ask.js';
+import { post as reportApi } from '../server/report.js';
+import worker from '../server/worker.js';
 
 const places = JSON.parse(await readFile(new URL('../data/places.json', import.meta.url))).features.map(f => f.properties);
 const spots = [{ names: ['VinUni'], x: 0, z: 0 }, { names: ['Vincom'], x: 1, z: 1 }, { names: ['S2.05'], x: 2, z: 2 }];
@@ -52,4 +53,8 @@ test('api/ask fails cleanly', async () => {
 test('api/report checks its fields', async () => {
   const DB = {}, code = async b => (await reportApi({ request: post('report', b), env: { DB } })).status;
   assert.equal(await code({ place: "x'; DROP", kind: 'hours' }), 400); assert.equal(await code({ place: 'ensora', kind: 'rude' }), 400);
+});
+test('the server answers only its own paths and methods', async () => {
+  const go = async (path, method = 'GET') => { const r = await worker.fetch(new Request('https://map.test' + path, { method }), {}); return [r.status, await r.json()]; };
+  assert.deepEqual(await go('/api/status'), [200, { ai: false, reports: false }]); assert.equal((await go('/api/nothing'))[0], 404); assert.equal((await go('/api/ask'))[0], 405); assert.equal((await go('/api/status', 'POST'))[0], 405);
 });

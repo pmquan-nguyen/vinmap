@@ -1,7 +1,7 @@
 // POST api/ask { q } → { wish }. The AI only turns the question into search terms. It never sees a position, never names a shop
 // and never writes text that is shown. The page picks the shops from its own data. Nothing is stored or logged.
-import { reply, readBody, brake } from '../../server/guard.js';
-import { scrub, cleanWish, allergyIn, KINDS, CUISINES } from '../../js/ask.js';
+import { reply, readBody, brake } from './guard.js';
+import { scrub, cleanWish, allergyIn, KINDS, CUISINES } from '../js/ask.js';
 
 const MODEL = '@cf/google/gemma-4-26b-a4b-it';
 const PROMPT = `You turn a question about food in Ocean Park 1, Hanoi into search terms. The question is in Vietnamese (with or without accents, with slang) or English. Answer with one JSON object and nothing else.
@@ -31,7 +31,7 @@ export function readAnswer(out) {
   try { return cleanWish(JSON.parse(m[0])); } catch { return null; }
 }
 
-export async function onRequestPost({ request, env }) {
+export async function post({ request, env }) {
   if (!env.AI) return reply({ error: 'off' }, 503);
   const { body, refuse } = await readBody(request); if (refuse) return refuse;
   if (busy(request)) return reply({ error: 'busy' }, 429);
