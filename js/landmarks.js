@@ -11,7 +11,7 @@ function add(t, geometry, matrix, slot) {
   g.applyMatrix4(matrix);
   const p = g.attributes.position, n = g.attributes.normal;
   for (let i = 0; i < p.count; i++) {
-    t.pos.push(p.getX(i), p.getY(i), p.getZ(i)); t.nor.push(n.getX(i), n.getY(i), n.getZ(i)); t.uv.push(0, 0); t.slot.push(slot);
+    t.pos.push3(p.getX(i), p.getY(i), p.getZ(i)); t.nor.push3(n.getX(i), n.getY(i), n.getZ(i)); t.uv.push2(0, 0); t.slot.push1(slot);
   }
 }
 

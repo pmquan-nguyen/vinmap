@@ -1,7 +1,7 @@
 // Builds the detailed areas into the shared scene. A part never makes meshes or materials: it hands over
 // shapes, paint and signs, which are merged with everything else so that phones draw them in few calls.
 import * as THREE from 'three';
-import { Bucket, flatPolygon, ribbon, walls } from './shapes.js';
+import { Bucket, heap, flatPolygon, ribbon, walls } from './shapes.js';
 import { toWorld, toLonLat, inRing, dist } from './geo.js';
 import { DAY } from './world.js';
 import { PARTS } from './areas/index.js';
@@ -11,7 +11,9 @@ const count = t => t.pos.length / 9;
 const sizes = b => new Map([...b.tiles].map(([k, t]) => [k, t.pos.length]));
 const undo = (b, was) => { for (const [k, t] of b.tiles) { const n = (was.get(k) || 0) / 3; t.pos.length = t.nor.length = n * 3; t.uv.length = n * 2; t.slot.length = n; } };
 
-export function buildAreas(world, parts = PARTS) {
+export function buildAreas(world, parts = PARTS) { for (const _ of areaSteps(world, parts)); }
+// The same, one part at a time, so that whoever calls it can let the page breathe in between.
+export function* areaSteps(world, parts = PARTS) {
   const { map } = world, byId = new Map(), out = world.areas = { far: new Bucket(), near: new Bucket(), under: [], over: [], walls: [], signs: [], stats: {} };
   for (const b of map.buildings) for (const k of new Set([b.id, b.whole])) if (k) byId.set(k, [...(byId.get(k) || []), b]);
   const pieces = id => byId.get(id) || [];
@@ -26,20 +28,21 @@ export function buildAreas(world, parts = PARTS) {
       throw new Error(`unknown colour "${c}"`);
     };
     const place = kind => (geometry, c, o = {}) => {
-      const g = geometry.index ? geometry.toNonIndexed() : geometry.clone(), k = o.scale ?? 1, s = Array.isArray(k) ? k : [k, k, k], q = colour(c);
-      if (!g.attributes.normal) g.computeVertexNormals();
-      const p = g.attributes.position.array, n = g.attributes.normal.array, a = (o.turn || 0) * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a), ox = o.x || 0, oy = o.y || 0, oz = o.z || 0;
-      let mx = 0, mz = 0; for (let i = 0; i < p.length; i += 3) { mx += p[i]; mz += p[i + 2]; }
-      mx = mx / p.length * 3 * s[0]; mz = mz / p.length * 3 * s[2];
+      let g = geometry; const k = o.scale ?? 1, s = Array.isArray(k) ? k : [k, k, k], q = colour(c);
+      if (!g.attributes.normal) { g = g.index ? g.toNonIndexed() : g.clone(); g.computeVertexNormals(); }
+      // Read straight through the index: copying every shape first took longer than placing it.
+      const p = g.attributes.position.array, n = g.attributes.normal.array, at = g.index?.array, many = at ? at.length : p.length / 3, a = (o.turn || 0) * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a), ox = o.x || 0, oy = o.y || 0, oz = o.z || 0;
+      let mx = 0, mz = 0; for (let j = 0; j < many; j++) { const i = (at ? at[j] : j) * 3; mx += p[i]; mz += p[i + 2]; }
+      mx = mx / many * s[0]; mz = mz / many * s[2];
       const { pos, nor, uv, slot } = out[kind].tile({ x: ox + mx * cos - mz * sin, z: oz + mx * sin + mz * cos });
-      for (let i = 0; i < p.length; i += 3) {
-        const x = p[i] * s[0], z = p[i + 2] * s[2], u = n[i] / s[0], v = n[i + 1] / s[1], w = n[i + 2] / s[2], l = Math.sqrt(u * u + v * v + w * w) || 1;
-        pos.push(ox + x * cos - z * sin, oy + p[i + 1] * s[1], oz + x * sin + z * cos);
-        nor.push((u * cos - w * sin) / l, v / l, (u * sin + w * cos) / l); uv.push(0, 0); slot.push(q);
+      for (let j = 0; j < many; j++) {
+        const i = (at ? at[j] : j) * 3, x = p[i] * s[0], z = p[i + 2] * s[2], u = n[i] / s[0], v = n[i + 1] / s[1], w = n[i + 2] / s[2], l = Math.sqrt(u * u + v * v + w * w) || 1;
+        pos.push3(ox + x * cos - z * sin, oy + p[i + 1] * s[1], oz + x * sin + z * cos);
+        nor.push3((u * cos - w * sin) / l, v / l, (u * sin + w * cos) / l); uv.push2(0, 0); slot.push1(q);
       }
-      if (!Number.isFinite(pos.at(-1) + pos.at(-2) + pos.at(-3))) problem(`${kind}: a shape has a coordinate that is not a number`);
+      if (!Number.isFinite(pos.a[pos.length - 1] + pos.a[pos.length - 2] + pos.a[pos.length - 3])) problem(`${kind}: a shape has a coordinate that is not a number`);
     };
-    const paper = o => { const t = { pos: [], nor: [], uv: [], slot: [] }; mine[o.over ? 'over' : 'under'].push(t); return t; };
+    const paper = o => { const t = heap(); mine[o.over ? 'over' : 'under'].push(t); return t; };
     const api = {
       THREE, at: (lon, lat) => toWorld([lon, lat]), lonLat: toLonLat, inside: inRing, dist,
       buildings: f => map.buildings.filter(f), building: id => pieces(id), areas: f => map.areas.filter(f), roads: f => map.roads.filter(f), landmarks: f => map.landmarks.filter(f),
@@ -55,7 +58,7 @@ export function buildAreas(world, parts = PARTS) {
       replace: ids => { for (const id of [ids].flat()) { const p = pieces(id); if (!p.length) problem(`replace: no building ${id}`); if (p.some(b => b.fronts)) { problem(`replace: ${id} has a food place in its wall, restyle it instead`); continue; } mine.gone.push(id); } },
     };
     // A part that fails is left out whole; the plain map stays as it was.
-    try { part.build(api); } catch (e) { S.problems.unshift('build failed: ' + e.message); console.error(part.id, e); undo(out.far, before.far); undo(out.near, before.near); continue; }
+    try { part.build(api); } catch (e) { S.problems.unshift('build failed: ' + e.message); console.error(part.id, e); undo(out.far, before.far); undo(out.near, before.near); yield; continue; }
     for (const [id, s] of mine.styles) for (const b of pieces(id)) b.style = { ...b.style, ...s };
     for (const id of mine.gone) for (const b of pieces(id)) b.replaced = true;
     for (const k of ['far', 'near']) {
@@ -65,6 +68,7 @@ export function buildAreas(world, parts = PARTS) {
     for (const w of mine.walls) S.far += w.ring.length * 2;
     for (const k of ['under', 'over']) for (const t of mine[k]) { S.paint += count(t); out[k].push(t); }
     out.walls.push(...mine.walls); out.signs.push(...mine.signs); S.signs = mine.signs.length; S.replaced = mine.gone.length; S.restyled = mine.styles.length;
+    yield;
   }
 }
 export const drawWalls = (list, B) => { for (const w of list) walls(B[w.look].tile(w.ring[0]), w.ring, w.y0, w.y1, w.slot, true); };

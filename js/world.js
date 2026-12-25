@@ -5,7 +5,7 @@ import { Bucket, TILE, vert, flatPolygon, ribbon } from './shapes.js';
 import { buildBuildings, namePlates } from './buildings.js';
 import { drawCourts, buildStreet } from './street.js';
 import { placeVenues } from './venues.js';
-import { buildAreas, NEAR } from './areas.js';
+import { areaSteps, buildAreas, NEAR } from './areas.js';
 
 // One filtered look at the shadow map instead of five. The edges stay smooth and phones draw much faster.
 THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace(/float radius = shadowRadius \* texelSize\.x;\s*float phi =[^;]*;\s*shadow = \([\s\S]*?\) \* 0\.2;/, 'shadow = texture( shadowMap, vec3( shadowCoord.xy, shadowCoord.z ) );');
@@ -36,13 +36,45 @@ export const NIGHT = {
 const ZONES = /Ngọc Trai|San Hô|Sao Biển|Hải Âu|Biển Hồ|Hải Đăng|Đại Dương/;
 const FLAT = ['campus', 'construction', 'cemetery', 'park', 'grass', 'wood', 'sand', 'plaza', 'parking', 'stadium', 'pitch', 'water', 'pool', 'fountain'];
 
+// The ground is one mesh, because its layers must be painted in order. Only the triangles in and around the view are
+// drawn, still in that order: an index lists them, and is written again when the view moves to other blocks.
+const BLOCK = 300, box = new THREE.Box3(), frustum = new THREE.Frustum(), seen = new THREE.Matrix4();
+class Ground {
+  constructor(mesh, lines) {
+    const p = mesh.geometry.attributes.position.array, n = p.length / 9, cells = new Map(); this.mesh = mesh; this.runs = []; this.cells = [];
+    let last = null, k = 0;
+    for (let i = 0, o = 0; i < n; i++, o += 9) {
+      const x0 = Math.min(p[o], p[o + 3], p[o + 6]), x1 = Math.max(p[o], p[o + 3], p[o + 6]), z0 = Math.min(p[o + 2], p[o + 5], p[o + 8]), z1 = Math.max(p[o + 2], p[o + 5], p[o + 8]);
+      const cx = Math.floor((x0 + x1) / 2 / BLOCK), cz = Math.floor((z0 + z1) / 2 / BLOCK), key = cx * 4096 + cz;
+      while (k < lines.length && i >= lines[k][1]) k++;
+      const line = k < lines.length && i >= lines[k][0];
+      let c = last?.cell; if (c?.key !== key) { c = cells.get(key); if (!c) { c = { key, x0, x1, z0, z1, on: false }; cells.set(key, c); this.cells.push(c); } }
+      c.x0 = Math.min(c.x0, x0); c.x1 = Math.max(c.x1, x1); c.z0 = Math.min(c.z0, z0); c.z1 = Math.max(c.z1, z1);
+      if (last && last.cell === c && last.line === line) last.n++; else this.runs.push(last = { from: i, n: 1, cell: c, line });
+    }
+    this.index = new THREE.BufferAttribute(new Uint32Array(n * 3), 1).setUsage(THREE.DynamicDrawUsage);
+    mesh.geometry.setIndex(this.index); mesh.frustumCulled = false; this.drawn = -1;
+  }
+  // `margin` metres more than what is in view are kept ready, so that a moving view seldom needs a new index.
+  update(camera, far) {
+    const inView = (c, m) => { box.min.set(c.x0 - m, -1, c.z0 - m); box.max.set(c.x1 + m, 1, c.z1 + m); return frustum.intersectsBox(box); };
+    let need = false, spare = 0, on = 0; const margin = Math.min(400, 60 + camera.position.y * 0.4);
+    for (const c of this.cells) { if (c.on) { on++; if (!inView(c, margin * 2)) spare++; } else if (inView(c, 0)) need = true; }
+    if (!need && spare < 6 + on * 0.3 && this.far === far && this.drawn >= 0) return;
+    this.far = far; for (const c of this.cells) c.on = inView(c, margin);
+    const a = this.index.array; let k = 0;
+    for (const r of this.runs) if (r.cell.on && !(far && r.line)) for (let v = r.from * 3, end = v + r.n * 3; v < end; v++) a[k++] = v;
+    this.drawn = k; this.mesh.visible = k > 0; this.mesh.geometry.setDrawRange(0, k); this.index.clearUpdateRanges(); this.index.addUpdateRange(0, k); this.index.needsUpdate = true;
+  }
+}
+
 const packed = a => { const o = new Int16Array(a.length); for (let i = 0; i < o.length; i++) o[i] = a[i] * 32767; return o; };
 
 export class World {
   constructor(map) {
     this.map = map; this.scene = new THREE.Scene();
     this.slots = new Map(); this.painted = []; this.customColors = new Map(); this.customNight = new Map();
-    this.nearMeshes = []; this.night = false; this.dark = 0;
+    this.nearMeshes = []; this.grounds = []; this.night = false; this.dark = 0;
     this.bGrid = new Grid(40); this.rGrid = new Grid(40); this.aGrid = new Grid(80);
     this.bounds = { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity };
     this.index(map); this.solidMats = [];
@@ -50,9 +82,12 @@ export class World {
     const edges = b => { const p = toWorld(b.slice(0, 2)), q = toWorld(b.slice(2)); return { x0: p.x, z0: q.z, x1: q.x, z1: p.z }; };
     for (const r of map.config.regions || []) { const o = this.bounds; r.edge = edges(r.box); r.near = (r.boxes || [r.box]).map(edges); for (const k of ['x0', 'z0']) o[k] = Math.min(o[k], r.edge[k]); for (const k of ['x1', 'z1']) o[k] = Math.max(o[k], r.edge[k]); }
     placeVenues(this, map.places.filter(p => !p.area), map.sizes);
-    buildAreas(this);
-    this.buildSky(); this.buildGround(); buildBuildings(this); buildStreet(this);
-    this.setNight(false);
+  }
+  // Builds everything. `rest` waits between two steps, so that the loading bar moves and the phone stays responsive.
+  async build(rest) {
+    for (const _ of areaSteps(this)) await rest();
+    this.buildSky(); this.buildGround(); await rest(); buildBuildings(this); await rest(); buildStreet(this);
+    this.setNight(false); return this;
   }
 
   index(map) {
@@ -113,17 +148,22 @@ export class World {
     if (opt.solid && !this.solidMats.includes(material)) this.solidMats.push(material);
     for (const t of bucket.tiles.values()) {
       const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(t.pos, 3));
-      g.setAttribute('normal', new THREE.BufferAttribute(packed(t.nor), 3, true));
-      g.setAttribute('uv', new THREE.Float32BufferAttribute(t.uv, 2));
+      g.setAttribute('position', new THREE.BufferAttribute(t.pos.all.slice(), 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(packed(t.nor.all), 3, true));
+      if (material.map || material.emissiveMap) g.setAttribute('uv', new THREE.BufferAttribute(t.uv.all.slice(), 2));
       g.setAttribute('color', new THREE.BufferAttribute(new Uint16Array(t.pos.length), 3, true));
       const m = new THREE.Mesh(g, material);
       m.renderOrder = opt.order ?? (material.transparent ? 0 : -95); m.receiveShadow = true; m.castShadow = !!opt.cast;
       m.matrixAutoUpdate = false;
-      this.painted.push({ g, slot: Uint16Array.from(t.slot) });
+      this.painted.push({ g, slot: new Uint16Array(t.slot.all) });
       this.scene.add(m);
       opt.meshes?.push(m);
     }
+  }
+  // Called once the camera stands where the picture is taken from. Seen from far up, the dashes on the roads are thinner than a pixel.
+  cull(camera) {
+    camera.updateMatrixWorld(); frustum.setFromProjectionMatrix(seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const far = this.linesOff ? camera.position.y > 650 : camera.position.y > 800; this.linesOff = far; for (const g of this.grounds) g.update(camera, far);
   }
   // Fine detail is drawn only around the camera.
   detail(eye) {
@@ -172,12 +212,14 @@ export class World {
       ribbon(road.tile(r.pts[0]), r.pts, r.width, 0, this.slot('road'));
       if (r.width >= 6) this.dashes(mark.tile(r.pts[0]), r);
     }
-    const paper = list => { const b = new Bucket(); for (const t of list) { const o = b.tile({ x: t.pos[0], z: t.pos[2] }); for (const k in o) for (const v of t[k]) o[k].push(v); } return b; };
+    const paper = list => { const b = new Bucket(); for (const t of list) { const o = b.tile({ x: t.pos.a[0], z: t.pos.a[2] }); for (const k in o) o[k].join(t[k]); } return b; };
     lay(paper(this.areas.under), -62); lay(paper(this.areas.over), -56);
     lay(edge, -60); lay(walk, -59); lay(road, -58); lay(mark, -57);
     const all = new Bucket(), into = all.tile({ x: 0, z: 0 });
-    for (const { t } of layers.sort((a, b) => a.order - b.order)) for (const k in into) for (const v of t[k]) into[k].push(v);
-    this.emit(all, mat, { order: this.region ? -89 : -90 });
+    const lines = [];
+    for (const { t, order } of layers.sort((a, b) => a.order - b.order)) { const from = into.slot.length / 3; for (const k in into) into[k].join(t[k]); if (order === -57) lines.push([from, into.slot.length / 3]); }
+    const made = []; this.emit(all, mat, { order: this.region ? -89 : -90, meshes: made });
+    for (const m of made) this.grounds.push(new Ground(m, lines));
   }
   dashes(t, r) {
     let run = 0;

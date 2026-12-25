@@ -24,7 +24,8 @@ for (const page of PAGES) {
   // Name the files the page's script needs at once, so that a phone fetches them together and not one after another.
   const parts = new Set(), add = file => { for (const i of metafile.outputs[file].imports) if (i.kind === 'import-statement' && !parts.has(i.path)) { parts.add(i.path); add(i.path); } };
   add(`dist/${join(dirname(page), 'js/main.js')}`);
-  const links = [...parts].map(p => `<link rel="modulepreload" href="${relative(dirname(join('dist', page)), p)}">\n`).join('');
+  const links = [...parts].map(p => `<link rel="modulepreload" href="${relative(dirname(join('dist', page)), p)}">\n`).join('') + (page !== 'index.html' ? ''
+    : ['config', 'shops', 'roads', 'buildings', 'areas', 'places', 'landmarks'].map(f => `<link rel="preload" as="fetch" crossorigin href="data/${f}.json">\n`).join(''));
   await mkdir(dirname(join(dist, page)), { recursive: true });
   await writeFile(join(dist, page), html.replace('</head>', links + '</head>'));
 }

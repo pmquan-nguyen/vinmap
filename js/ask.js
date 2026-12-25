@@ -3,7 +3,7 @@
 // readWish() here makes the wish. The shops are always picked by rank(), from the map's own data, so no shop can be made up.
 import { shopKind } from './shops.js';
 
-export const KINDS = ['pizza', 'veggie', 'hotpot', 'bread', 'dessert', 'rice', 'grill', 'noodle', 'chicken', 'seafood', 'sushi', 'beer', 'icecream', 'coffee', 'tea', 'boba', 'cake', 'store', 'cocktail', 'tray', 'burger', 'meal'];
+export const KINDS = ['pizza', 'veggie', 'hotpot', 'bread', 'dessert', 'rice', 'grill', 'noodle', 'chicken', 'seafood', 'sushi', 'beer', 'icecream', 'coffee', 'tea', 'boba', 'cake', 'store', 'pharmacy', 'cocktail', 'tray', 'burger', 'meal'];
 export const CUISINES = ['korean', 'japanese', 'vietnamese', 'thai', 'chinese', 'taiwanese', 'indian', 'italian', 'greek', 'european', 'western', 'asian'];
 export const LONGEST = 200;
 
@@ -62,7 +62,7 @@ const TERMS = [
   ['bánh kem|bánh ngọt|bánh sinh nhật|cake|bakery|tiệm bánh', ['cake'], [], ['bánh']], ['kem|ice cream', ['icecream']], ['chè|bingsu|sữa chua', ['dessert']], ['tráng miệng|đồ ngọt|dessert', ['dessert', 'icecream', 'cake'], [], []],
   ['bia|beer', ['beer', 'cocktail'], [], ['beer', 'bia']], ['cocktail|bar|rượu', ['cocktail'], [], ['cocktail', 'bar']], ['nhậu', ['beer', 'seafood', 'grill'], [], []],
   ['burger|đồ ăn nhanh|fast food', ['burger', 'chicken'], [], []], ['ăn vặt|xiên|snack', ['burger'], [], ['ăn vặt', 'xiên']], ['dimsum|dim sum', [], ['chinese'], ['dimsum']],
-  ['căng tin|căn tin|canteen', ['tray'], [], ['căng tin']], ['siêu thị|cửa hàng tiện lợi|tiện lợi|tạp hóa|convenience store|supermarket|mart', ['store'], [], []],
+  ['căng tin|căn tin|canteen', ['tray'], [], ['căng tin']], ['siêu thị|cửa hàng tiện lợi|tiện lợi|tạp hóa|convenience store|supermarket|mart', ['store'], [], []], ['nhà thuốc|hiệu thuốc|quầy thuốc|tiệm thuốc|mua thuốc|thuốc|pharmacy|drugstore|medicine', ['pharmacy'], [], []],
   ['đồ hàn|món hàn|hàn quốc|korean', [], ['korean'], []], ['đồ nhật|món nhật|nhật bản|japanese', ['sushi'], ['japanese'], []], ['đồ thái|món thái|thái lan|thai', [], ['thai'], ['thai']], ['đồ trung|món trung|trung hoa|trung quốc|chinese', [], ['chinese', 'taiwanese'], ['trung hoa']],
   ['đài loan|taiwanese', [], ['taiwanese'], ['đài loan', 'taipei']], ['ấn độ|indian', [], ['indian'], ['indian']], ['món ý|italian', ['pizza'], ['italian'], []], ['đồ tây|món tây|western', ['pizza'], ['western', 'european', 'italian'], ['steak']], ['món việt|đồ việt|vietnamese', ['noodle', 'rice'], ['vietnamese'], []],
   ['ăn sáng|bữa sáng|breakfast', ['noodle', 'bread'], [], []], ['ăn trưa|bữa trưa|lunch|ăn tối|bữa tối|dinner', ['rice', 'noodle', 'meal'], [], []], ['trời lạnh|nóng hổi|ấm bụng', ['hotpot', 'noodle'], [], []], ['trời nóng|giải khát|mát lạnh', ['tea', 'boba', 'icecream', 'dessert'], [], []],
@@ -124,7 +124,7 @@ export function rank(places, wish, { open, secs }) {
     else if (wish.kinds.includes(kind)) why = 'kind', word = kind, score = (LOOSE_KIND.has(kind) && wish.kinds.length > 1 ? 30 : 45) - 6 * wish.kinds.indexOf(kind);
     else if (wish.loose?.length) { const text = [name, p.address, p.inside].filter(Boolean).join(' '), n = wish.loose.filter(w => says(text, w)).length; if (n * 2 < wish.loose.length || !n) continue; why = 'loose'; word = wish.loose.find(w => says(text, w)); score = 60 * n / wish.loose.length; }
     else if (asked || wish.loose) continue;
-    else { if (kind === 'store') continue; why = 'any'; word = kind; score = 40; }
+    else { if (kind === 'store' || kind === 'pharmacy') continue; why = 'any'; word = kind; score = 40; }
     if (why !== 'kind' && why !== 'any' && wish.kinds.includes(kind)) score += 8;
     const now = open(p), time = secs(p);
     if (wish.open && now === false) continue;
@@ -142,7 +142,7 @@ export function rank(places, wish, { open, secs }) {
 }
 
 // ---------- where a shop's data comes from ----------
-export const sourceOf = p => ({ ov: 'overture', osm: 'osm', vincom: 'vincom', campus: 'vinuni', ensora: 'news', photo: 'photo', web: 'web', tq: 'registry' })[p.id.split('-')[0]] || 'other';
+export const sourceOf = p => ({ ov: 'overture', osm: 'osm', vincom: 'vincom', campus: 'vinuni', ensora: 'news', photo: 'photo', web: 'web', retail: /^Sign seen/.test(p.location_note || '') ? 'photo' : 'chain', tq: 'registry' })[p.id.split('-')[0]] || 'other';
 // Nobody has checked the shops on site, so there is no "certain".
 export function trustOf(p) {
   const s = sourceOf(p), c = p.data_confidence;

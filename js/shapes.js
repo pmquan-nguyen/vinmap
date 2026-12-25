@@ -4,16 +4,28 @@ import { ringArea, dist } from './geo.js';
 
 export const TILE = 300;
 
+// A list of numbers that grows. It fills far quicker than a plain array and takes half the memory, which phones are short of.
+export class Numbers {
+  constructor() { this.a = new Float32Array(192); this.length = 0; }
+  room(n) { if (this.length + n > this.a.length) { const b = new Float32Array(Math.max(this.a.length * 2, this.length + n)); b.set(this.a); this.a = b; } }
+  push3(x, y, z) { let n = this.length; if (n + 3 > this.a.length) this.room(3); const a = this.a; a[n++] = x; a[n++] = y; a[n++] = z; this.length = n; }
+  push2(x, y) { let n = this.length; if (n + 2 > this.a.length) this.room(2); const a = this.a; a[n++] = x; a[n++] = y; this.length = n; }
+  push1(x) { if (this.length === this.a.length) this.room(1); this.a[this.length++] = x; }
+  join(o) { this.room(o.length); this.a.set(o.a.subarray(0, o.length), this.length); this.length += o.length; }
+  get all() { return this.a.subarray(0, this.length); }
+}
+export const heap = () => ({ pos: new Numbers(), nor: new Numbers(), uv: new Numbers(), slot: new Numbers() });
+
 // Collects triangles per tile, then turns each tile into one mesh.
 export class Bucket {
   constructor(size = TILE) { this.tiles = new Map(); this.size = size; }
   tile(p) {
     const k = Math.floor(p.x / this.size) + ',' + Math.floor(p.z / this.size);
-    if (!this.tiles.has(k)) this.tiles.set(k, { pos: [], nor: [], uv: [], slot: [] });
+    if (!this.tiles.has(k)) this.tiles.set(k, heap());
     return this.tiles.get(k);
   }
 }
-export function vert(t, x, y, z, nx, ny, nz, u, v, slot) { t.pos.push(x, y, z); t.nor.push(nx, ny, nz); t.uv.push(u, v); t.slot.push(slot); }
+export function vert(t, x, y, z, nx, ny, nz, u, v, slot) { t.pos.push3(x, y, z); t.nor.push3(nx, ny, nz); t.uv.push2(u, v); t.slot.push1(slot); }
 
 export function flatPolygon(t, outer, holes, y, slot) {
   const c = outer.map(p => new THREE.Vector2(p.x, p.z)), h = holes.map(r => r.map(p => new THREE.Vector2(p.x, p.z)));

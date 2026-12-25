@@ -143,7 +143,7 @@ async function start() {
     if (s.move) glideFrame(now); else if (s.mode === 'inside') s.look.copy(facing()); else { const o = orbit(); s.pos.copy(o.pos); s.look.copy(o.look); }
     // Wider inside, and the picture sits in the free space above the dock when outside.
     const fov = s.mode === 'inside' ? (W < H ? 74 : 62) : 42; if (camera.fov !== fov) { camera.fov = s.move && !force ? lerp(camera.fov, fov, 0.08) : fov; if (Math.abs(camera.fov - fov) < 0.2) camera.fov = fov; else wake(); }
-    camera.setViewOffset(W, H, 0, s.mode === 'inside' ? 20 : 38, W, H); camera.position.copy(s.pos); camera.lookAt(s.look); renderer.render(scene, camera);
+    camera.setViewOffset(W, H, 0, s.mode === 'inside' ? 20 : 38, W, H); camera.position.copy(s.pos); camera.lookAt(s.look); scene.fog.near = Math.max(28, s.pos.length() + 12); scene.fog.far = scene.fog.near + 32; renderer.render(scene, camera);
   }
   camera.fov = 42; layout(); open3d(named() || SHOPS[0], true);
   if (window.TOUR_TEST) window.tour = { s, frame, setMode, open3d, SHOPS, walkTo, renderer, paint, open }; else renderer.setAnimationLoop(t => frame(t));

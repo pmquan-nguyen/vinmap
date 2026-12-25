@@ -93,6 +93,13 @@ Previews get only what the `previews` block lists: the AI, but no database, so r
 - Trees are left out on purpose, in the scene and in `tools/prepare_data.py`.
 - Turn restrictions, traffic lights and live traffic are not in the data.
 
+## Keeping it light
+
+- The ground is one mesh, but only the blocks in and around the view are drawn (`Ground` in `js/world.js`). Road dashes go from 800 m up.
+- `World.build()` works in steps with a pause in between, so the loading bar moves. New slow work belongs in a step of its own.
+- Shapes are collected in `Numbers` (`js/shapes.js`), not in plain arrays. Only meshes with a picture on them carry `uv`.
+- New shop models: at most 25,000 triangles and 70 draw calls.
+
 ## Trâu Quỳ
 
 Trâu Quỳ is a part of its own (`regions` in `data/config.json`, `js/regions.js`), so that opening the page stays quick. Its roads and food places follow
