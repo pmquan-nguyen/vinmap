@@ -39,8 +39,8 @@ export function ribbon(t, pts, w, y, slot) {
     for (let k = 0; k < n; k++) {
       const a = from + sweep * k / n, b = from + sweep * (k + 1) / n;
       vert(t, p.x, y, p.z, 0, 1, 0, 0, 0, slot);
-      vert(t, p.x + Math.sin(b) * h, y, p.z + Math.cos(b) * h, 0, 1, 0, 0, 0, slot);
       vert(t, p.x + Math.sin(a) * h, y, p.z + Math.cos(a) * h, 0, 1, 0, 0, 0, slot);
+      vert(t, p.x + Math.sin(b) * h, y, p.z + Math.cos(b) * h, 0, 1, 0, 0, 0, slot);
     }
   };
   const p = pts.filter((q, i) => !i || dist(q, pts[i - 1]) >= 0.01), way = i => Math.atan2(p[i + 1].x - p[i].x, p[i + 1].z - p[i].z), half = Math.PI / 2, caps = w > 4 ? 6 : 4;

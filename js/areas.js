@@ -1,14 +1,15 @@
 // Builds the detailed areas into the shared scene. A part never makes meshes or materials: it hands over
 // shapes, paint and signs, which are merged with everything else so that phones draw them in few calls.
 import * as THREE from 'three';
-import { Bucket, vert, flatPolygon, ribbon, walls } from './shapes.js';
+import { Bucket, flatPolygon, ribbon, walls } from './shapes.js';
 import { toWorld, toLonLat, inRing, dist } from './geo.js';
 import { DAY } from './world.js';
 import { PARTS } from './areas/index.js';
 
 export const NEAR = 420;    // metres from the camera within which the fine detail is drawn
 const count = t => t.pos.length / 9;
-const total = b => [...b.tiles.values()].reduce((s, t) => s + count(t), 0);
+const sizes = b => new Map([...b.tiles].map(([k, t]) => [k, t.pos.length]));
+const undo = (b, was) => { for (const [k, t] of b.tiles) { const n = (was.get(k) || 0) / 3; t.pos.length = t.nor.length = n * 3; t.uv.length = n * 2; t.slot.length = n; } };
 
 export function buildAreas(world) {
   const { map } = world, byId = new Map(), out = world.areas = { far: new Bucket(), near: new Bucket(), under: [], over: [], walls: [], signs: [], stats: {} };
@@ -16,8 +17,9 @@ export function buildAreas(world) {
   const pieces = id => byId.get(id) || [];
   for (const part of PARTS) {
     const S = out.stats[part.id] = { far: 0, near: 0, paint: 0, signs: 0, problems: [] }, problem = m => { if (S.problems.length < 40) S.problems.push(m); };
-    const mine = { far: new Bucket(), near: new Bucket(), under: [], over: [], walls: [], signs: [], styles: [], gone: [] };
+    const mine = { under: [], over: [], walls: [], signs: [], styles: [], gone: [] };
     for (const [name, c] of Object.entries(part.colors || {})) { const [day, night] = [c].flat(); world.customColors.set(part.id + name, day); if (night) world.customNight.set(part.id + name, night); }
+    const before = { far: sizes(out.far), near: sizes(out.near) };
     const colour = c => {
       if (part.colors?.[c]) return world.slot(part.id + c);
       if (typeof DAY[c] === 'number') return world.slot(c);
@@ -26,17 +28,22 @@ export function buildAreas(world) {
     const place = kind => (geometry, c, o = {}) => {
       const g = geometry.index ? geometry.toNonIndexed() : geometry.clone(), k = o.scale ?? 1, s = Array.isArray(k) ? k : [k, k, k], q = colour(c);
       if (!g.attributes.normal) g.computeVertexNormals();
-      g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(o.x || 0, o.y || 0, o.z || 0), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -(o.turn || 0) * Math.PI / 180), new THREE.Vector3(...s)));
-      const p = g.attributes.position, n = g.attributes.normal;
-      let x = 0, z = 0; for (let i = 0; i < p.count; i++) { x += p.getX(i); z += p.getZ(i); }
-      const t = mine[kind].tile({ x: x / p.count, z: z / p.count });
-      for (let i = 0; i < p.count; i++) vert(t, p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), 0, 0, q);
+      const p = g.attributes.position.array, n = g.attributes.normal.array, a = (o.turn || 0) * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a), ox = o.x || 0, oy = o.y || 0, oz = o.z || 0;
+      let mx = 0, mz = 0; for (let i = 0; i < p.length; i += 3) { mx += p[i]; mz += p[i + 2]; }
+      mx = mx / p.length * 3 * s[0]; mz = mz / p.length * 3 * s[2];
+      const { pos, nor, uv, slot } = out[kind].tile({ x: ox + mx * cos - mz * sin, z: oz + mx * sin + mz * cos });
+      for (let i = 0; i < p.length; i += 3) {
+        const x = p[i] * s[0], z = p[i + 2] * s[2], u = n[i] / s[0], v = n[i + 1] / s[1], w = n[i + 2] / s[2], l = Math.sqrt(u * u + v * v + w * w) || 1;
+        pos.push(ox + x * cos - z * sin, oy + p[i + 1] * s[1], oz + x * sin + z * cos);
+        nor.push((u * cos - w * sin) / l, v / l, (u * sin + w * cos) / l); uv.push(0, 0); slot.push(q);
+      }
+      if (!Number.isFinite(pos.at(-1) + pos.at(-2) + pos.at(-3))) problem(`${kind}: a shape has a coordinate that is not a number`);
     };
     const paper = o => { const t = { pos: [], nor: [], uv: [], slot: [] }; mine[o.over ? 'over' : 'under'].push(t); return t; };
     const api = {
       THREE, at: (lon, lat) => toWorld([lon, lat]), lonLat: toLonLat, inside: inRing, dist,
       buildings: f => map.buildings.filter(f), building: id => pieces(id), areas: f => map.areas.filter(f), roads: f => map.roads.filter(f), landmarks: f => map.landmarks.filter(f),
-      roadNear: (p, r) => world.roadNear(p, r), buildingAt: p => world.buildingAt(p),
+      roadsNear: (p, r) => [...new Set([...world.rGrid.near(p, r)].map(s => s.r))], roadNear: (p, r) => world.roadNear(p, r), buildingAt: p => world.buildingAt(p),
       far: place('far'), near: place('near'),
       paint: (ring, c, o = {}) => flatPolygon(paper(o), ring, o.holes || [], 0, colour(c)),
       line: (pts, width, c, o = {}) => ribbon(paper(o), pts, width, 0, colour(c)),
@@ -48,16 +55,12 @@ export function buildAreas(world) {
       replace: ids => { for (const id of [ids].flat()) { const p = pieces(id); if (!p.length) problem(`replace: no building ${id}`); if (p.some(b => b.fronts)) { problem(`replace: ${id} has a food place in its wall, restyle it instead`); continue; } mine.gone.push(id); } },
     };
     // A part that fails is left out whole; the plain map stays as it was.
-    try { part.build(api); } catch (e) { S.problems.unshift('build failed: ' + e.message); console.error(part.id, e); continue; }
+    try { part.build(api); } catch (e) { S.problems.unshift('build failed: ' + e.message); console.error(part.id, e); undo(out.far, before.far); undo(out.near, before.near); continue; }
     for (const [id, s] of mine.styles) for (const b of pieces(id)) b.style = { ...b.style, ...s };
     for (const id of mine.gone) for (const b of pieces(id)) b.replaced = true;
     for (const k of ['far', 'near']) {
-      S[k] = total(mine[k]); S[k + 'Tile'] = Math.max(0, ...[...mine[k].tiles.values()].map(count));
-      for (const [key, t] of mine[k].tiles) {
-        if (!out[k].tiles.has(key)) out[k].tiles.set(key, { pos: [], nor: [], uv: [], slot: [] });
-        const o = out[k].tiles.get(key); for (const f in o) for (const v of t[f]) o[f].push(v);
-        if (t.pos.some(v => !Number.isFinite(v))) problem(`${k}: a shape has a coordinate that is not a number`);
-      }
+      const added = [...out[k].tiles].map(([key, t]) => (t.pos.length - (before[k].get(key) || 0)) / 9);
+      S[k] = added.reduce((a, b) => a + b, 0); S[k + 'Tile'] = Math.max(0, ...added);
     }
     for (const w of mine.walls) S.far += w.ring.length * 2;
     for (const k of ['under', 'over']) for (const t of mine[k]) { S.paint += count(t); out[k].push(t); }

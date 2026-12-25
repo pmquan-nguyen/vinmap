@@ -74,56 +74,14 @@
         "ahead": 10.4
       }
     ],
-    "earth-sculpture": [
-      {
-        "part": "box",
-        "width": 4,
-        "height": 1.2,
-        "base": 0
-      },
-      {
-        "part": "sphere",
-        "width": 6,
-        "base": 1.2,
-        "color": "roof"
-      }
-    ],
     "zurich": [
       {
         "part": "clock",
         "height": 24,
-        "open": 9
-      }
-    ],
-    "zenpark": [
-      {
-        "part": "bridge",
-        "open": 11
-      }
-    ],
-    "whale-square": [
-      {
-        "part": "whale",
-        "length": 26
-      }
-    ],
-    "vincom-mega-mall": [
-      {
-        "part": "facets",
-        "count": 9,
-        "width": 200,
-        "ahead": 1,
-        "height": 16,
-        "depth": 9
-      },
-      {
-        "part": "screen",
-        "width": 30,
-        "height": 12,
-        "ahead": 8,
-        "side": 0,
-        "base": 8,
-        "color": "screen"
+        "at": [
+          105.936443,
+          20.994792
+        ]
       }
     ],
     "vinuni-building-g": [
@@ -168,16 +126,6 @@
       {
         "part": "mainGate",
         "height": 15.9
-      }
-    ],
-    "vinuni-amphitheatre": [
-      {
-        "part": "steps",
-        "width": 34,
-        "depth": 1.6,
-        "height": 0.5,
-        "count": 3,
-        "arc": 2.6
       }
     ],
     "vinuni-north-gate": [
