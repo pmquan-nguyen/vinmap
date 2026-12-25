@@ -11,7 +11,7 @@ Keys:
 "kinds": matching kinds, best first, from: ${KINDS.join(', ')}. "noodle" covers phở, bún, mì and cháo; "store" is a convenience store; "tray" is a canteen; "meal" is any other restaurant.
 "cuisines": from: ${CUISINES.join(', ')}. Only if asked for.
 "near": the place named in the question, as written ("VinUni", "Vincom", "S2.05"); "me" for "near me"; "" if none.
-"open": true if it must be open now.
+"open": true only if it must be open right now ("còn mở", "bây giờ", "open now"), not for a later time such as "tối nay".
 "price": true if they care about price.
 "allergy": true if they mention an allergy, an intolerance or a food that makes them ill. Never put that food in "dishes".
 "off": true if the question is not about finding food, drink or a shop.

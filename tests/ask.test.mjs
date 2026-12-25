@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { readWish, rank, scrub, cleanWish, emptyWish, says, trustOf, sourceOf } from '../js/ask.js';
+import { readWish, rank, scrub, cleanWish, emptyWish, says, namesDish, trustOf, sourceOf } from '../js/ask.js';
 import { post as askApi } from '../server/ask.js';
 import { post as reportApi } from '../server/report.js';
 import worker from '../server/worker.js';
@@ -18,6 +18,11 @@ test('reads the example question, with and without accents', () => {
   }
 });
 test('phở is not phố, ốc is not quốc', () => { assert.ok(!says('Cà Phê Phố', 'phở')); assert.ok(!says('Phở Lý Quốc Sư', 'ốc')); assert.ok(says('Pho 24', 'phở')); });
+test('a dish needs its accents in an accented name', () => {
+  assert.ok(!namesDish('Trung Nguyên Legend Cafe', 'trứng')); assert.ok(!namesDish('Trung Nguyen Legend Coffee', 'trứng')); assert.ok(!namesDish('Chao Quán', 'cháo'));
+  assert.ok(namesDish('Pho 24', 'phở')); assert.ok(namesDish('Bụt Trà Quán', 'but tra quan')); assert.ok(namesDish('Cháo Hương', 'cháo'));
+});
+test('a mood gets three different ideas', () => { const { list } = pick({ ...emptyWish(), also: ['lẩu', 'phở', 'cháo'], kinds: ['hotpot', 'noodle'] }); assert.equal(new Set(list.slice(0, 3).map(r => r.word)).size, 3); });
 test('reads towers, cuisines, moods, shop names', () => {
   assert.equal(read('trà sữa ở S2.05').near, 'S2.05'); assert.deepEqual(read('đồ hàn quốc').cuisines, ['korean']);
   assert.equal(read('cà phê ngồi học bài').kinds[0], 'coffee'); assert.equal(pick(read('haidilao mở không')).list[0].p.name, 'Haidilao'); assert.equal(read('quán nào gần đây').near, 'me');

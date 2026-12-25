@@ -17,6 +17,13 @@ export function findWords(text, part) {
   return -1;
 }
 export const says = (text, phrase) => findWords(wordsOf(text), wordsOf(phrase)) >= 0;
+// Whether a shop's name says a dish. Vietnamese names carry their accents, so "Trung Nguyên" is no "trứng" and "Chao Quán" no "cháo".
+// A name written wholly without accents still counts for phở and bún, and for dishes of two words or more.
+export function namesDish(name, dish) {
+  const n = wordsOf(name), d = wordsOf(dish), bare = n.every(w => w === fold(w)), typed = d.every(w => w === fold(w));
+  if (typed || bare && (d.length > 1 || ['phở', 'bún'].includes(d[0]))) return findWords(n, d) >= 0;
+  return n.some((_, i) => d.every((w, k) => n[i + k] === w));
+}
 
 // ---------- privacy ----------
 // Positions, links, phone numbers and mail addresses are cut out before a question leaves the phone, and once more on the server.
@@ -109,7 +116,7 @@ export function rank(places, wish, { open, secs }) {
   const asked = wish.dishes.length || wish.also.length || wish.kinds.length || wish.cuisines.length, out = [];
   for (const p of places) {
     const name = [p.name, p.name_en].filter(Boolean).join(' | '), kind = p.shop || shopKind(p), cuisines = String(p.cuisine || '').split(/[;,]/).map(c => c.trim());
-    const hit = list => list.find(d => says(name, d));
+    const hit = list => list.find(d => namesDish(p.name, d) || p.name_en && namesDish(p.name_en, d));
     let why, word, score;
     if (word = hit(wish.dishes)) why = 'dish', score = 100 - 6 * wish.dishes.indexOf(word);
     else if (word = cuisines.find(c => wish.cuisines.some(w => c === w || c.startsWith(w + '_')))) why = 'cuisine', score = 85, word = wish.cuisines.find(w => word.startsWith(w));
@@ -118,6 +125,7 @@ export function rank(places, wish, { open, secs }) {
     else if (wish.loose?.length) { const text = [name, p.address, p.inside].filter(Boolean).join(' '), n = wish.loose.filter(w => says(text, w)).length; if (n * 2 < wish.loose.length || !n) continue; why = 'loose'; word = wish.loose.find(w => says(text, w)); score = 60 * n / wish.loose.length; }
     else if (asked || wish.loose) continue;
     else { if (kind === 'store') continue; why = 'any'; word = kind; score = 40; }
+    if (why !== 'kind' && why !== 'any' && wish.kinds.includes(kind)) score += 8;
     const now = open(p), time = secs(p);
     if (wish.open && now === false) continue;
     score += now === true ? (wish.open ? 22 : 5) : now === false ? -12 : 0;
@@ -126,6 +134,10 @@ export function rank(places, wish, { open, secs }) {
     out.push({ p, why, word, secs: time, open: now, score });
   }
   out.sort((a, b) => b.score - a.score || (a.secs ?? 1e9) - (b.secs ?? 1e9));
+  // For a mood rather than a dish, the first three show different ideas: hotpot, phở and cháo, not phở three times.
+  if (out[0]?.why === 'also') {
+    const seen = new Set(), first = out.filter(o => o.why === 'also' && !seen.has(o.word) && seen.add(o.word)).slice(0, 3); out.splice(0, out.length, ...first, ...out.filter(o => !first.includes(o)));
+  }
   return { list: out, exact: !wish.dishes.length || out.some(o => o.why === 'dish') };
 }
 
