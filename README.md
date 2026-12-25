@@ -7,6 +7,7 @@ A 3D street map of Ocean Park 1 (Gia Lâm, Hà Nội), including VinUniversity, 
 - **Navigation:** quickest road by motorbike or on foot, drawn as a blue line on the street, with turn directions, optional voice and automatic rerouting.
 - **Position:** live GPS, or a simulated ride for trying it at a desk. Hold a finger on the map to set a different start.
 - **Destination sign:** the chosen place carries a red sign with its name and distance in every view.
+- **Food finder:** ask in plain words ("quán phở gần VinUni còn mở") and get three shops with the reasons, hours, source and reliability. Works by keywords alone, and with AI once the server below is set up.
 - Vietnamese and English, day and night.
 
 ## Run it
@@ -34,6 +35,9 @@ Then open http://localhost:8000. Browsers give a page the GPS position only on `
 | `js/nav.js` | GPS and simulated ride |
 | `js/rider.js`, `js/tilt.js`, `js/sound.js` | demo ride only: the bike and rider with three stunts, steering by turning the phone, and sounds made in code |
 | `js/find.js` | reads coordinates and map links typed in the search box |
+| `js/ask.js` | food finder without page code: reads a question by keywords, checks the AI's answer, removes positions, ranks the shops |
+| `js/assistant.js` | the finder's window and its text, the question before GPS, the privacy page, the report form |
+| `functions/api/` | the small server on Cloudflare Pages: `ask`, `report`, `status`. `server/guard.js` is shared by them |
 | `js/hours.js` | reads opening hours and tells whether a shop is open now, in Vietnam time |
 | `js/gestures.js` | the camera over the map, and touch, mouse and wheel |
 | `js/overlay.js`, `js/labels.js` | route line, destination sign, handlebars, map labels |
@@ -45,6 +49,19 @@ Then open http://localhost:8000. Browsers give a page the GPS position only on `
 Photos of shops: `python3 tools/add_photos.py PHOTO_DIR` takes one folder for each shop and writes `img/places/` and `data/photos.json`. Only photos that may be public.
 
 To update the data: `python3 tools/prepare_data.py SOURCE_DIR data/`, then `python3 tools/merge_shops.py SHOP_MODELS_DIR`, which writes the shop models in `tour/` and their sizes in `data/shops.json`
+
+## AI and reports
+
+These run only on Cloudflare Pages, which picks up `functions/` by itself. There is no key anywhere. In the Pages project, under Settings > Bindings, add these and deploy again:
+
+| binding | variable name | turns on |
+|---|---|---|
+| Workers AI | `AI` | AI in the food finder |
+| D1 database | `DB` | the "Báo sai" button. The `reports` table is made with the first report; read it in the D1 console |
+
+- The AI (`MODEL` in `functions/api/ask.js`, or the variable `AI_MODEL`) only turns a question into search terms. `cleanWish()` drops everything else, and `rank()` picks shops from `data/places.json`, so the AI can't invent one. If it fails or the free daily allowance is used up, the page uses keywords.
+- Never add a position to what `api/ask` sends. `scrub()` also removes coordinates, links, phone numbers and mail addresses that people type. Keep the privacy page (`p_...` texts in `js/assistant.js`) true when any of this changes.
+- Tests: `node --test tests/*.mjs`
 
 ## What to know about the data
 

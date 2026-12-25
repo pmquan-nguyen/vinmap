@@ -13,6 +13,7 @@ import { Sound } from './sound.js';
 import { Tilt } from './tilt.js';
 import { readHours, openState, clockOf, weekRows, vietnamNow } from './hours.js';
 import { readPoint } from './find.js';
+import { Assistant } from './assistant.js';
 import { toLonLat, toWorld, dist, clamp, lerp, angleDiff, heading } from './geo.js';
 import { t, nameOf, noteOf, useOf, metres, plain, lang, setLang, store } from './i18n.js';
 
@@ -126,6 +127,16 @@ async function start() {
     if (s.dest) sign.update(s.dest.pin || s.dest, s.dest.pinRoof ?? s.dest.roof, camera, s.view === 'above', now / 1000, W < H);
   }
 
+  // ---------- location, only after asking ----------
+  const withGps = then => assistant.consent(nav.watch != null || store.get('gpsOk') === '1', asked => { if (asked) store.set('gpsOk', '1'); then(); });
+  // Turning it off also forgets where the person was and that they agreed.
+  function gpsOff() {
+    nav.stopGps(); s.located = s.pending = false; nav.speed = 0; store.set('gpsOk', '0'); nav.pos = { x: begin.x, z: begin.z }; s.moved = false; times = null; assistant.lock(false);
+    if (s.dest) plan(); paint(); wake();
+  }
+  const toggleGps = () => nav.watch != null ? gpsOff() : withGps(() => { toast(t('gpsWait'), 20000); nav.startGps(); });
+  const startName = () => t(nav.source === 'gps' ? 'me' : s.moved ? 'chosen' : 'campus');
+
   // ---------- text on the map ----------
   for (const p of map.places) p.shop = shopKind(p);
   const labels = new Labels($('labels'), d => choose(d), world);
@@ -172,6 +183,21 @@ async function start() {
     }
   }
   buildLabels();
+  // Places people name in a question, such as "VinUni", "Vincom" or "S2.05".
+  const spots = [{ names: ['VinUni', 'VinUniversity', 'Vin Uni', 'trường VinUni', 'campus'], x: begin.x, z: begin.z }];
+  {
+    const lm = id => map.landmarks.find(l => l.id === id), also = { 'vincom-mega-mall': ['Vincom', 'Mega Mall', 'mall'], 'vinuni-dorm': ['ký túc xá VinUni', 'ký túc xá', 'ktx', 'dorm'], 'vinuni-library': ['thư viện VinUni', 'thư viện'], technopark: ['TechnoPark', 'Techno Park'], 'salt-lake': ['biển hồ', 'hồ nước mặn'], vinmec: ['Vinmec'] };
+    const short = n => [n, n.replace(/^(The|Sapphire) /, ''), ...n.split(/[()]/)].map(x => x.trim()).filter(x => x.length > 3);
+    for (const l of map.landmarks) spots.push({ names: [...new Set([...short(l.name || ''), ...short(l.name_en || ''), ...(l === lm(l.id) && also[l.id] || [])])], x: l.x, z: l.z });
+    for (const b of buildings) spots.push({ names: [...new Set(short(b.name))], x: b.x, z: b.z });
+    for (const q of streets) spots.push({ names: [q.name], x: q.x, z: q.z });
+    for (const zone of ['San Hô', 'Ngọc Trai', 'Hải Âu', 'Sao Biển']) { const own = streets.filter(q => q.name.startsWith(zone + ' ')); if (own.length) spots.push({ names: [zone], x: own.reduce((a, q) => a + q.x, 0) / own.length, z: own.reduce((a, q) => a + q.z, 0) / own.length }); }
+  }
+  const assistant = new Assistant({
+    places: map.places, spots, hours: p => hoursNow(p), openNow: p => p.week ? openState(p.week).open : null, here: () => nav.pos, startName, gpsOn: () => nav.watch != null, gps: toggleGps, foot: () => s.vehicle === 'foot', clock: n => clock(n), go: p => choose(p),
+    secsFrom: at => { const r = router(s.vehicle).timesTo(at, map.places); return new Map(map.places.map((p, i) => [p, r[i]])); },
+  });
+  $('helper').onclick = () => assistant.open();
   const venues = new Venues(world, map.places), cutaway = new Cutaway(world);
   venues.onReady = () => wake();
 
@@ -303,10 +329,11 @@ async function start() {
       b.append(el('b', '', q ? clock(q.seconds) : '–'), `${t(m)}${q ? ', ' + metres(q.length) : ''}`);
       b.onclick = () => { s.vehicle = m; store.set('vehicle', m); useRoute(q); paint(); overview(); }; modes.append(b);
     }
-    const gps = nav.source === 'gps', from = el('div', 'from'); from.append(el('span', '', t('from', t(gps ? 'me' : s.moved ? 'chosen' : 'campus'))));
-    if (!gps && !s.pending) { const u = el('button', '', t('useMe')); u.onclick = () => $('gps').onclick(); from.append(u); }
+    const gps = nav.source === 'gps', from = el('div', 'from'); from.append(el('span', '', t('from', startName())));
+    if (!gps && !s.pending) { const u = el('button', '', t('useMe')); u.onclick = toggleGps; from.append(u); }
+    if (gps) { const u = el('button', '', t('gpsOff')); u.onclick = gpsOff; from.append(u); }
     const go = el('div', 'go'), a = el('button', 'main', t(s.pending ? 'starting' : 'start')), c = el('button', 'alt', t('sim')); a.id = 'startGps'; c.id = 'startSim';
-    a.onclick = () => launch('gps'); c.onclick = () => launch('sim'); a.disabled = !r || s.pending; c.disabled = !r; go.append(a, c);
+    a.onclick = () => withGps(() => launch('gps')); c.onclick = () => launch('sim'); a.disabled = !r || s.pending; c.disabled = !r; go.append(a, c);
     const info = el('dl'), more = el('div', 'more');
     for (const [k, v] of [['address', p.address], ['floor', p.floor], ['phone', p.phone]]) if (v) { const d = el('div'); d.append(el('dt', '', t(k)), el('dd', '', v)); info.append(d); }
     card.replaceChildren(head, from, modes);
@@ -322,6 +349,7 @@ async function start() {
     more.append(info); if (!gps) more.append(el('p', 'tip', t('holdTip')));
     if (p.venue) more.prepend(el('p', 'note', t(p.photo ? 'byPhoto' : 'drawn')));
     if (p.week) more.prepend(...hoursTable(p));
+    if (p.shop) assistant.ready().then(({ reports }) => { if (reports) { const b = el('button', 'wrong', t('wrong')); b.onclick = () => assistant.report(p); more.append(b); } });
     if (tours.has(p.id)) { const v = el('a', 'tour', t('tour')); v.href = 'tour/index.html#' + encodeURIComponent(p.id); more.append(v); }
     card.append(go, more);
   }
@@ -334,7 +362,7 @@ async function start() {
       if (nav.fix.away > 400) return toast(t('gpsFar', metres(nav.fix.away)), 7000);
       plan(); if (!nav.route) return paint();
     }
-    s.pending = false; s.mode = 'nav'; s.said = null; nav.rate = 1; nav.go(source); s.bend = 0; s.arrows = false; if (source === 'sim') { sound.open(); setTimeout(() => { if (playing()) backfire(3); }, 250); hearing(); }
+    assistant.close(); s.pending = false; s.mode = 'nav'; s.said = null; nav.rate = 1; nav.go(source); s.bend = 0; s.arrows = false; if (source === 'sim') { sound.open(); setTimeout(() => { if (playing()) backfire(3); }, 250); hearing(); }
     setView(street()); lock(true);
   }
   function finish() { nav.stop(); tilt.stop(); s.arrows = false; rider.stop(); sound.close(); $('search').value = ''; lock(false); clear(); setView('above'); flyTo(nav.pos, 420, nav.heading, 0.85, 0); }
@@ -342,7 +370,10 @@ async function start() {
   async function lock(on) { try { if (on) screenLock = await navigator.wakeLock?.request('screen'); else { await screenLock?.release(); screenLock = null; } } catch { /* not allowed here */ } }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { wake(); if (nav.running) lock(true); } });
 
+  let slowed = 0;
   nav.addEventListener('gpsfix', e => {
+    // Faster than a run: the finder stays locked until the phone has been slow for a few seconds.
+    if (nav.speed > 3) { clearTimeout(slowed); slowed = 0; if (!assistant.locked) assistant.lock(true); } else if (assistant.locked && !slowed) slowed = setTimeout(() => { slowed = 0; assistant.lock(false); }, 6000);
     wake(1500); $('gps').setAttribute('aria-pressed', 'true');
     if (s.pending) launch('gps');
     else if (!s.located) { s.located = true; $('toast').hidden = true; if (s.mode !== 'nav') { times = null; if (s.dest) { plan(); overview(); } else flyTo(nav.fix, 420, bearingNow()); paint(); } }
@@ -452,7 +483,7 @@ async function start() {
     body.dataset.mode = s.mode; document.documentElement.lang = lang; document.title = t('title');
     $('search').placeholder = t('search'); $('search').setAttribute('aria-label', t('search')); $('lang').textContent = lang === 'vi' ? 'EN' : 'VI'; $('lang').setAttribute('aria-label', t('lang')); $('nearby').textContent = t('nearby');
     for (const [id, k] of [['back', 'back'], ['grip', 'more'], ['compass', 'compass'], ['colours', 'colours'], ['whole', 'whole'], ['sound', 'sound'], ['eye', 'eyeTip'], ['goLeft', 'goLeft'], ['goRight', 'goRight']]) { $(id).setAttribute('aria-label', t(k)); $(id).title = t(k); }
-    $('gps').setAttribute('aria-label', t(nav.watch != null ? 'gpsStop' : 'gps')); $('gps').title = t('gps'); $('voice').setAttribute('aria-label', t('voice')); $('resume').lastElementChild.textContent = t('resume');
+    $('gps').setAttribute('aria-label', t(nav.watch != null ? 'gpsStop' : 'gps')); $('gps').title = t('gps'); $('voice').setAttribute('aria-label', t('voice')); $('resume').lastElementChild.textContent = t('resume'); $('helper').lastElementChild.textContent = t('helper');
     for (const id of ['wheelie', 'backflip', 'drift', 'gas']) $(id).lastElementChild.textContent = t(id);
     $('speed').lastElementChild.textContent = t('kmh'); $('rate').setAttribute('aria-label', t('speed')); $('credit').textContent = config.credit;
     $('legend').firstElementChild.textContent = t('legend'); $('legend').lastElementChild.replaceChildren(...uses.map(u => el('li', 'use ' + u, t(u === 'canteen' ? 'dining' : u))));
@@ -506,7 +537,7 @@ async function start() {
   $('search').onkeydown = e => { if (e.key === 'Escape') leave(); if (e.key === 'Enter') $('rows').querySelector('.row')?.click(); };
   $('back').onclick = leave;
   $('lang').onclick = () => { setLang(lang === 'vi' ? 'en' : 'vi'); labels.refresh(); sign.key = null; paint(); };
-  $('gps').onclick = () => { if (nav.watch != null) { nav.stopGps(); s.located = false; paintTools(); } else { toast(t('gpsWait'), 20000); nav.startGps(); } };
+  $('gps').onclick = toggleGps;
   $('whole').onclick = () => { setView('above'); overview(); };
   $('resume').onclick = () => setView(street());
   $('compass').onclick = () => view.fly({ ...view.at, b: 0 }, calm.matches ? 0 : 350);
