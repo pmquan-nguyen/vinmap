@@ -23,6 +23,7 @@ test('a dish needs its accents in an accented name', () => {
   assert.ok(namesDish('Pho 24', 'phở')); assert.ok(namesDish('Bụt Trà Quán', 'but tra quan')); assert.ok(namesDish('Cháo Hương', 'cháo'));
 });
 test('a mood gets three different ideas', () => { const { list } = pick({ ...emptyWish(), also: ['lẩu', 'phở', 'cháo'], kinds: ['hotpot', 'noodle'] }); assert.equal(new Set(list.slice(0, 3).map(r => r.word)).size, 3); });
+test('the best matching kind comes first', () => assert.equal(pick({ ...emptyWish(), dishes: ['cake'], kinds: ['cake', 'dessert'] }).list[0].word, 'cake'));
 test('reads towers, cuisines, moods, shop names', () => {
   assert.equal(read('trà sữa ở S2.05').near, 'S2.05'); assert.deepEqual(read('đồ hàn quốc').cuisines, ['korean']);
   assert.equal(read('cà phê ngồi học bài').kinds[0], 'coffee'); assert.equal(pick(read('haidilao mở không')).list[0].p.name, 'Haidilao'); assert.equal(read('quán nào gần đây').near, 'me');

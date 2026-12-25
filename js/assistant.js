@@ -94,7 +94,7 @@ export class Assistant {
     const q = scrub(text); if (!q || this.locked) return;
     const mine = ++this.turn; this.out.replaceChildren(el('p', 'wait', t('thinking'))); this.go.disabled = true;
     const server = await this.ready(); let wish = null, failed = false;
-    if (server.ai) try { wish = cleanWish((await ask('ask', { q }, 9000)).wish); if (!wish) throw new Error('answer'); } catch { wish = null; failed = true; }
+    if (server.ai) try { wish = cleanWish((await ask('ask', { q }, 12000)).wish); if (!wish) throw new Error('answer'); } catch { wish = null; failed = true; }
     if (mine !== this.turn) return;
     wish ??= readWish(q, this.app.spots, this.app.places.map(p => p.name));
     wish.allergy ||= allergyIn(text); this.go.disabled = this.locked; this.failed = failed;

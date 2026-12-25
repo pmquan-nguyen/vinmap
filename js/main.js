@@ -205,7 +205,7 @@ async function start() {
   // Places people name in a question, such as "VinUni", "Vincom" or "S2.05".
   const spots = [{ names: ['VinUni', 'VinUniversity', 'Vin Uni', 'trường VinUni', 'campus'], x: begin.x, z: begin.z }];
   {
-    const lm = id => map.landmarks.find(l => l.id === id), also = { 'vincom-mega-mall': ['Vincom', 'Mega Mall', 'mall'], 'vinuni-dorm': ['ký túc xá VinUni', 'ký túc xá', 'ktx', 'dorm'], 'vinuni-library': ['thư viện VinUni', 'thư viện'], technopark: ['TechnoPark', 'Techno Park'], 'salt-lake': ['biển hồ', 'hồ nước mặn'], vinmec: ['Vinmec'] };
+    const lm = id => map.landmarks.find(l => l.id === id), also = { 'vincom-mega-mall': ['Vincom', 'Mega Mall', 'mall'], 'vinuni-dorm': ['ký túc xá VinUni', 'ký túc xá', 'kí túc xá VinUni', 'kí túc xá', 'ktx', 'dorm'], 'vinuni-library': ['thư viện VinUni', 'thư viện'], technopark: ['TechnoPark', 'Techno Park'], 'salt-lake': ['biển hồ', 'hồ nước mặn'], vinmec: ['Vinmec'] };
     const short = n => [n, n.replace(/^(The|Sapphire) /, ''), ...n.split(/[()]/)].map(x => x.trim()).filter(x => x.length > 3);
     for (const l of map.landmarks) spots.push({ names: [...new Set([...short(l.name || ''), ...short(l.name_en || ''), ...(l === lm(l.id) && also[l.id] || [])])], x: l.x, z: l.z });
     for (const b of buildings) spots.push({ names: [...new Set(short(b.name))], x: b.x, z: b.z });

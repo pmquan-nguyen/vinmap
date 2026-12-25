@@ -121,7 +121,7 @@ export function rank(places, wish, { open, secs }) {
     if (word = hit(wish.dishes)) why = 'dish', score = 100 - 6 * wish.dishes.indexOf(word);
     else if (word = cuisines.find(c => wish.cuisines.some(w => c === w || c.startsWith(w + '_')))) why = 'cuisine', score = 85, word = wish.cuisines.find(w => word.startsWith(w));
     else if (word = hit(wish.also)) why = 'also', score = 65;
-    else if (wish.kinds.includes(kind)) why = 'kind', word = kind, score = (LOOSE_KIND.has(kind) && wish.kinds.length > 1 ? 30 : 45) - wish.kinds.indexOf(kind);
+    else if (wish.kinds.includes(kind)) why = 'kind', word = kind, score = (LOOSE_KIND.has(kind) && wish.kinds.length > 1 ? 30 : 45) - 6 * wish.kinds.indexOf(kind);
     else if (wish.loose?.length) { const text = [name, p.address, p.inside].filter(Boolean).join(' '), n = wish.loose.filter(w => says(text, w)).length; if (n * 2 < wish.loose.length || !n) continue; why = 'loose'; word = wish.loose.find(w => says(text, w)); score = 60 * n / wish.loose.length; }
     else if (asked || wish.loose) continue;
     else { if (kind === 'store') continue; why = 'any'; word = kind; score = 40; }
