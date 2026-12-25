@@ -16,3 +16,7 @@ A walk through VinUni's Building M, opened from the building's card on the map, 
 Rooms and doors are traced from the evacuation plans on the walls of floors 1 to 3. The plans carry no scale: 82 m for the length is an estimate. Ceiling heights and windows are guessed. `SEEN` in the floor files marks rooms modelled after photos; the "Tô tím phần đoán" button colours the others. No photo is in this repository.
 
 A room name is given only where its door sign could be read in a photo, or for toilets marked WC on the plan.
+
+## More than one building
+
+`inside/?toa=A` opens another building; without `toa` it is Building M. `js/plan.js` lists the buildings and explains what a building module exports. `m.js`, `a.js`, `b.js` and `k.js` hold the size, stairs, outer walls and the "Thật hay đoán?" text; the files they import hold the rooms. `js/kit.js` has things several buildings use. Buildings A, B and K have no public floor plan: where their rooms lie is a guess, and the page says so.

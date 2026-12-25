@@ -1,9 +1,11 @@
 // Where a visitor can stand, and the shortest way between two spots on one floor.
 import { SIZE } from './plan.js';
 
-const CELL = 0.2, W = Math.round(SIZE.w / CELL), H = Math.round(SIZE.d / CELL), BODY = 0.3, D = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
+const CELL = 0.2, BODY = 0.3, D = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
+let W = 0, H = 0;
 export class Walk {
   constructor({ blocks, raised }) {
+    W = Math.round(SIZE.w / CELL); H = Math.round(SIZE.d / CELL);
     this.shut = new Uint8Array(W * H); this.close = new Uint8Array(W * H); this.raised = raised;
     const mark = (to, pad) => { for (const [x0, z0, x1, z1] of blocks) for (let j = Math.max(0, Math.ceil((z0 - pad) / CELL - 0.5)); j < Math.min(H, (z1 + pad) / CELL - 0.5); j++) for (let i = Math.max(0, Math.ceil((x0 - pad) / CELL - 0.5)); i < Math.min(W, (x1 + pad) / CELL - 0.5); i++) to[j * W + i] = 1; };
     mark(this.shut, BODY); mark(this.close, 0.65);

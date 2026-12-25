@@ -1,14 +1,11 @@
-// VinUni's Building M: rooms, walls and doors of its three floors.
-// Traced from the evacuation plans on the walls, flattened and laid on one grid. Metres: x runs along the
-// building, z across it. The plans have no scale; 82 m is an estimate, the proportions are measured.
+// The building that is open: its size, looks, rooms, walls and stairs. Each building is a module of its own.
+// Metres: x runs along the building, z across it, y = 0 is the floor of every storey.
 import { addSurfaces } from './surfaces.js';
-import * as one from './floor-1.js';
-import * as two from './floor-2.js';
-import * as three from './floor-3.js';
 
-export const SIZE = { w: 82, d: 28 };
+const BUILDINGS = { M: () => import('./m.js'), A: () => import('./a.js'), B: () => import('./b.js'), K: () => import('./k.js') };
 
-// Looks shared by rooms. h is the height of the ceiling.
+// Looks shared by rooms. h is the height of the ceiling. A building may add its own, with these extras:
+// own: walls, floor and ceiling are drawn in detail(); bare: no windows and lamps of the usual kind; dado: [height, paint] of a band along the foot of the walls.
 export const LOOKS = {
   plain: { floor: 'vinyl', wall: '#f3efe6', ceil: 'white', h: 3 },
   corridor: { floor: 'vinyl', wall: '#f1ebdf', ceil: 'holes', h: 3 },
@@ -28,34 +25,39 @@ export const LOOKS = {
   void: { floor: 'none', wall: 'concrete', ceil: 'none', h: 3 },
 };
 
-// The floors, each in a file of its own.
+// What a building module exports as its default:
+// name, title, size { w, d }, floors { 1: [parts], ... }, links, about [[heading, text], ...],
+// and if wanted: words [photographed, not photographed], pane { paint } of the windows, named (rooms without a number are listed too), extra(floor).
+// A part has any of: rooms, walls, fire, sights, looks, surfaces, detail(floor).
 // rooms: [code, look, x0, z0, x1, z1, name, seen]. Where rooms overlap, the first one wins. seen: photographed.
-// walls: [x0, z0, x1, z1, doors, kind]. Doors: [where along the wall, width, kind, room whose sign it carries].
+// walls: [x0, z0, x1, z1, doors, kind]. Doors: [where along the wall, width, kind, code or name of the room whose sign it carries].
 // Door kinds: wood, grey, slit (wood with a glass slit), office (black frame), frameless, glazed (wood and glass), out (to the outside, shut), gap.
-// fire: red stands with extinguishers, where the plans mark them: [x, z].
-const FLOORS = { 1: one, 2: two, 3: three }, pick = what => ({ 1: one[what], 2: two[what], 3: three[what] });
-export const ROOMS = pick('rooms'), WALLS = pick('walls'), FIRE = pick('fire'), detail = (n, floor) => FLOORS[n].detail(floor);
-// Where a floor can be left for another one, and the spot to stand on.
-export const LINKS = [
-  { name: 'Cầu thang chính', x: 29.7, z: 8.6 }, { name: 'Thang máy M-L1', x: 68.65, z: 5, lift: true }, { name: 'Cầu thang phía tây', x: 2.2, z: 9.8 }, { name: 'Cầu thang phía đông', x: 71.8, z: 5 },
-];
-// Good places to begin: [name, floor, x, z, x and z to look at].
-export const SIGHTS = [1, 2, 3].flatMap(n => FLOORS[n].sights);
+// fire: red stands with extinguishers: [x, z].
+// links: where a floor can be left for another one, and the spot to stand on. sights: good places to begin: [name, floor, x, z, x and z to look at].
+export let PLAN, SIZE, FLOORS, ROOMS, WALLS, FIRE, LINKS, SIGHTS;
 
-// A floor may bring looks and surfaces of its own.
-for (const f of Object.values(FLOORS)) { Object.assign(LOOKS, f.looks); addSurfaces(f.surfaces); }
+export async function load(id) {
+  PLAN = (await (BUILDINGS[id] || BUILDINGS.M)()).default; SIZE = PLAN.size; LINKS = PLAN.links; FLOORS = Object.keys(PLAN.floors).map(Number);
+  const gather = what => Object.fromEntries(FLOORS.map(n => [n, PLAN.floors[n].flatMap(part => part[what] || [])]));
+  ROOMS = gather('rooms'); WALLS = gather('walls'); FIRE = gather('fire'); SIGHTS = FLOORS.flatMap(n => gather('sights')[n]);
+  for (const part of FLOORS.flatMap(n => PLAN.floors[n])) { Object.assign(LOOKS, part.looks); addSurfaces(part.surfaces); }
+}
+export const detail = (n, floor) => { for (const part of PLAN.floors[n]) part.detail?.(floor); };
 
 export const roomAt = (floor, x, z) => ROOMS[floor].find(r => x >= r[2] && x <= r[4] && z >= r[3] && z <= r[5]);
+// How doors and lists call a room: by its number, or else by its name.
+export const idOf = r => r && (r[0] || r[6]);
 // One entry per numbered room, with the point a visitor is sent to.
 export function rooms() {
   const out = new Map();
-  for (const f of [1, 2, 3]) for (const [code, look, x0, z0, x1, z1, name, seen] of ROOMS[f]) {
-    if (!code || out.has(code) || look === 'void' || code === 'M158') continue; // the plan shows no door for M158
-    const door = WALLS[f].flatMap(w => (w[4] || []).filter(d => d[3] === code).map(d => w[1] === w[3] ? { x: d[0], z: w[1], across: true } : { x: w[0], z: d[0] }))[0];
+  for (const f of FLOORS) for (const r of ROOMS[f]) {
+    const [code, look, x0, z0, x1, z1, name, seen] = r, id = PLAN.named ? idOf(r) : code;
+    if (!id || out.has(id) || look === 'void' || PLAN.skip?.includes(id)) continue;
+    const door = WALLS[f].flatMap(w => (w[4] || []).filter(d => d[3] === id).map(d => w[1] === w[3] ? { x: d[0], z: w[1], across: true } : { x: w[0], z: d[0] }))[0];
     let to = { x: (x0 + x1) / 2, z: (z0 + z1) / 2 };
     // Just inside the door, on the side of the room.
     if (door) to = door.across ? { x: door.x, z: door.z + 0.9 * Math.sign((z0 + z1) / 2 - door.z) } : { x: door.x + 0.9 * Math.sign((x0 + x1) / 2 - door.x), z: door.z };
-    out.set(code, { code, name, floor: f, seen: !!seen, ...to, mid: { x: (x0 + x1) / 2, z: (z0 + z1) / 2 } });
+    out.set(id, { id, code, name, floor: f, seen: !!seen, ...to, mid: { x: (x0 + x1) / 2, z: (z0 + z1) / 2 } });
   }
-  return [...out.values()].sort((a, b) => a.code.localeCompare(b.code));
+  return [...out.values()].sort((a, b) => (a.code || '~').localeCompare(b.code || '~'));
 }

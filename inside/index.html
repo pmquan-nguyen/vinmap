@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<title>Tham quan Tòa M, VinUni</title>
+<title>Tham quan bên trong VinUni</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -11,21 +11,19 @@
 <script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
 </head>
 <body>
-<canvas id="view" tabindex="0" aria-label="Mô hình 3D bên trong Tòa M. Kéo để nhìn quanh, chạm vào sàn để bước tới."></canvas>
+<canvas id="view" tabindex="0" aria-label="Mô hình 3D bên trong tòa nhà. Kéo để nhìn quanh, chạm vào sàn để bước tới."></canvas>
 <header>
-  <div><h1 id="name">Tòa M, VinUni</h1><p id="where" role="status">Đang dựng mô hình…</p></div>
+  <div><h1 id="name">VinUni</h1><p id="where" role="status">Đang dựng mô hình…</p></div>
   <button id="about" aria-expanded="false" aria-controls="info">Thật hay đoán?</button>
 </header>
 <section id="info" hidden>
-  <h2>Theo ảnh và sơ đồ</h2><p>Vị trí phòng, tường và cửa của cả ba tầng lấy từ sơ đồ thoát hiểm. Sảnh lớn, hành lang bê tông, khu tự học, các phòng tuyển sinh, sảnh tủ đồ, M202–M205, M240, M251, M256 và M306 dựng theo ảnh gửi tháng 12/2026.</p>
-  <h2>Phần đoán</h2><p>Kích thước theo mét, chiều cao trần, cửa sổ và các phòng chưa có ảnh. Tòa nhà đang hoàn thiện nên thực tế có thể khác. Không dùng trang này thay cho sơ đồ thoát hiểm.</p>
   <button id="marks" aria-pressed="false"><i></i><span>Tô tím phần đoán</span></button>
 </section>
-<div id="floors" role="group" aria-label="Tầng"><button data-floor="3">3</button><button data-floor="2">2</button><button data-floor="1">1</button></div>
+<div id="floors" role="group" aria-label="Tầng"></div>
 <div id="stick" aria-hidden="true"><i></i></div>
 <p id="tip" role="status"></p>
 <section id="picker" hidden aria-label="Chọn phòng">
-  <div><input id="find" type="search" placeholder="Tìm phòng, ví dụ M205" aria-label="Tìm phòng" autocomplete="off"><button id="shut">Đóng</button></div>
+  <div><input id="find" type="search" placeholder="Tìm phòng" aria-label="Tìm phòng" autocomplete="off"><button id="shut">Đóng</button></div>
   <div id="rows"></div>
 </section>
 <nav id="dock">

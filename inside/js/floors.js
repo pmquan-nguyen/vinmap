@@ -2,15 +2,15 @@
 import * as THREE from 'three';
 import { Builder } from './build.js';
 import { Atlas, isSurface, write } from './surfaces.js';
-import { FIRE, LOOKS, ROOMS, SIZE, WALLS, detail, roomAt } from './plan.js';
+import { FIRE, LOOKS, PLAN, ROOMS, SIZE, WALLS, detail, idOf, roomAt } from './plan.js';
 
-const HALF = 0.08, DOOR = 2.25, BLACK = '#1b1c1f', NIGHT = '#131a27';
+const HALF = 0.08, DOOR = 2.25, BLACK = '#1b1c1f', pane = () => PLAN.pane || '#131a27';
 
 export class Floor {
   constructor(n) {
     this.n = n; this.b = new Builder(); this.blocks = []; this.raised = []; this.signs = new Atlas(256, 128, 8, 10); this.names = new Atlas(256, 96, 8, 8); this.tags = [];
     this.rooms(); for (const w of WALLS[n]) this.wall(w); this.windows(); for (const [x, z] of FIRE[n]) this.fire(x, z);
-    this.cores(); detail(n, this);
+    PLAN.extra?.(this); detail(n, this);
     this.group = this.b.finish({ signs: this.signs.texture() }); for (const m of this.group.children) m.userData.picture = m.userData.kind === 'signs';
     // Room numbers for the view from above: always upright, shown when the room is large enough on the screen.
     this.labels = new THREE.Group(); const all = this.names.texture(); for (const t of this.tags) { const map = all.clone(); map.offset.set(t.uv[0], t.uv[1]); map.needsUpdate = true; map.repeat.set(t.uv[2] - t.uv[0], t.uv[3] - t.uv[1]); const m = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false, sizeAttenuation: false })); m.position.set(t.x, 0.5, t.z); m.renderOrder = 5; m.userData = { small: Math.min(t.w, t.d), wide: Math.max(t.w, t.d), picture: true }; this.labels.add(m); }
@@ -30,10 +30,11 @@ export class Floor {
       i = k;
     }
     for (const r of list) {
-      const [code, look, x0, z0, x1, z1, , seen] = r, w = x1 - x0, d = z1 - z0, h = LOOKS[look].h - 0.012;
-      if (code && !named.has(code)) { named.add(code); const uv = this.names.add((g, a, c) => { g.fillStyle = '#fff'; g.beginPath(); g.roundRect(4, 10, a - 8, c - 20, 30); g.fill(); write(g, code, a / 2, c / 2 + 3, 58, a - 40, '#14202e', 800); }); this.tags.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w, d, uv }); }
+      const [code, look, x0, z0, x1, z1, , seen] = r, w = x1 - x0, d = z1 - z0, h = LOOKS[look].h - 0.012, bare = LOOKS[look].bare || LOOKS[look].own;
+      const label = PLAN.named ? idOf(r) : code; if (label && look !== 'void' && !named.has(label)) { named.add(label); const uv = this.names.add((g, a, c) => { g.fillStyle = '#fff'; g.beginPath(); g.roundRect(4, 10, a - 8, c - 20, 30); g.fill(); write(g, label, a / 2, c / 2 + 3, 58, a - 40, '#14202e', 800); }); this.tags.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w, d, uv }); }
       this.maybe(!seen, () => {
         const grid = (sx, sz, fn, m = 0.6) => { const nx = Math.max(1, Math.round((w - m) / sx)), nz = Math.max(1, Math.round((d - m) / sz)); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const x = x0 + (i + 0.5) * w / nx, z = z0 + (j + 0.5) * d / nz; if (roomAt(n, x, z) === r) fn(x, z, i, j); } };
+        if (bare) return;
         if (look === 'class' || look === 'office') grid(3, 2.4, (x, z) => b.down(x - 0.3, z - 0.3, x + 0.3, z + 0.3, h, '#ffffff', { glow: true }));
         else if (look === 'lobby') { grid(2.6, 2.3, (x, z) => b.down(x - 0.75, z - 0.07, x + 0.75, z + 0.07, h, '#ffffff', { glow: true })); for (const x of [x0 + 0.6, x0 + w * 0.55]) b.down(x, z0, x + 0.28, z1, h + 0.005, '#17181b'); for (const z of [z0 + 6, z0 + 12]) b.down(x0, z, x1, z + 0.2, h + 0.004, '#17181b'); }
         else if (look === 'marble') grid(9, 2.6, (x, z) => b.down(x - 0.3, z - 0.3, x + 0.3, z + 0.3, h, '#ffffff', { glow: true }));
@@ -53,30 +54,31 @@ export class Floor {
     };
     // Left and right as seen from side s.
     const seg = (p, q, s, off = HALF) => { const right = flat ? s > 0 : s < 0; const A = P(right ? p : q, s * off), B = P(right ? q : p, s * off); return [...A, ...B]; };
-    const own = r => r && (['hall', 'void', 'balcony'].includes(r[1])); // drawn in hall.js
+    const own = r => r && (['hall', 'void', 'balcony'].includes(r[1]) || LOOKS[r[1]].own); // drawn in detail()
     const paintSide = (p, q, s, r, y0, y1) => {
       if (own(r)) return; const L = r ? LOOKS[r[1]] : null, top = Math.min(y1, L ? L.h : 3); if (top <= y0) return;
       this.maybe(r ? !r[7] : true, () => {
         const w = L ? L.wall : '#ddd6c8', e = seg(p, q, s), glossy = isSurface(w);
-        if (r?.[1] === 'wet') { b.side(...e, y0, Math.min(top, 1.3), '#8fb3c4'); if (top > 1.3) b.side(...e, Math.max(y0, 1.3), top, '#eef3f4'); } else b.side(...e, y0, top, w);
+        if (r?.[1] === 'wet') { b.side(...e, y0, Math.min(top, 1.3), '#8fb3c4'); if (top > 1.3) b.side(...e, Math.max(y0, 1.3), top, '#eef3f4'); }
+        else if (L?.dado) { const [m, foot] = L.dado; if (y0 < m) b.side(...e, y0, Math.min(top, m), foot); if (top > m) b.side(...e, Math.max(y0, m), top, w); } else b.side(...e, y0, top, w);
         if (!y0 && L && !glossy) b.side(...seg(p, q, s, HALF + 0.012), 0, 0.1, '#ffffff');
         if (!y0 && L) { const A = P(p, s * HALF), B = P(q, s * HALF), C = P(q, s * (HALF + 0.55)), D = P(p, s * (HALF + 0.55)), k = 0.006; b.shade([A[0], k, A[1]], [B[0], k, B[1]], [C[0], k, C[1]], [D[0], k, D[1]], 0.26); }
       });
     };
     const top = (p, q) => { const h = Math.max(...[-0.25, 0.25].map(o => { const r = roomAt(n, ...P((p + q) / 2, o)); return r ? own(r) ? 3 : LOOKS[r[1]].h : 3; })); const [A, B] = [P(p, -HALF), P(q, HALF)]; b.up(Math.min(A[0], B[0]), Math.min(A[1], B[1]), Math.max(A[0], B[0]), Math.max(A[1], B[1]), h, '#39424f'); };
     const glass = (p, q) => {
-      const h = 3, frame = kind === 'glass'; if (q - p < 0.05) return;
+      const h = PLAN.glass || 3, frame = kind === 'glass'; if (q - p < 0.05) return;
       const [A, B] = [P(p, 0), P(q, 0)]; b.side(...A, ...B, 0.03, h, '#bcd3dc', { glass: true });
       if (!frame) { b.bar([A[0], 0.03, A[1]], [B[0], 0.03, B[1]], 0.05, '#d9dcde'); b.bar([A[0], h, A[1]], [B[0], h, B[1]], 0.05, '#d9dcde'); return; }
       const m = Math.max(1, Math.round((q - p) / 1.3)); for (let i = 0; i <= m; i++) { const [x, z] = P(p + (q - p) * i / m, 0); b.box(x, 0, z, 0.07, h, 0.07, BLACK); } for (const y of [0.04, 2.3, h - 0.04]) b.bar([A[0], y, A[1]], [B[0], y, B[1]], 0.07, BLACK);
     };
     // A little longer than drawn, so that corners close.
-    const more = kind ? 0 : HALF - 0.004; let at = a0 - more; const solidRun = (p, q) => { if (q - p < 0.02) return; if (kind) glass(p, q); else { span(p, q, 0, 9, paintSide); top(p, q); } const [A, B] = [P(p, -0.06), P(q, 0.06)]; this.block(A[0], A[1], B[0], B[1]); };
+    const more = kind ? 0 : HALF - 0.004; let at = a0 - more; const solidRun = (p, q) => { if (q - p < 0.02) return; if (kind) glass(p, q); else { span(p, q, 0, 30, paintSide); top(p, q); } const [A, B] = [P(p, -0.06), P(q, 0.06)]; this.block(A[0], A[1], B[0], B[1]); };
     for (const [pos, w, type, code] of [...doors].sort((p, q) => p[0] - q[0])) {
       const p = pos - w / 2, q = pos + w / 2; solidRun(at, p); at = q;
       if (type === 'out' || type === 'lift') { const [A, B] = [P(p, -0.06), P(q, 0.06)]; this.block(A[0], A[1], B[0], B[1]); }
-      if (!kind) { span(p, q, DOOR, 9, paintSide); top(p, q); for (const e of [p, q]) { const [A, B] = [P(e, -HALF), P(e, HALF)]; b.side(...(e === p) === flat ? [...B, ...A] : [...A, ...B], 0, DOOR, type === 'grey' ? '#7d7b79' : '#e8e2d6'); } }
-      else if (kind === 'glass') { const [A, B] = [P(p, 0), P(q, 0)]; b.side(...A, ...B, DOOR, 3, '#bcd3dc', { glass: true }); for (const y of [DOOR + 0.05, 2.96]) b.bar([A[0], y, A[1]], [B[0], y, B[1]], 0.07, BLACK); }
+      if (!kind) { span(p, q, DOOR, 30, paintSide); top(p, q); for (const e of [p, q]) { const [A, B] = [P(e, -HALF), P(e, HALF)]; b.side(...(e === p) === flat ? [...B, ...A] : [...A, ...B], 0, DOOR, type === 'grey' ? '#7d7b79' : '#e8e2d6'); } }
+      else if (kind === 'glass') { const [A, B] = [P(p, 0), P(q, 0)]; const h = PLAN.glass || 3; b.side(...A, ...B, DOOR, h, '#bcd3dc', { glass: true }); for (const y of [DOOR + 0.05, h - 0.04]) b.bar([A[0], y, A[1]], [B[0], y, B[1]], 0.07, BLACK); }
       this.door({ P, flat, p, q, w, type, code, pos });
     }
     solidRun(at, a1 + more);
@@ -87,7 +89,7 @@ export class Floor {
     if (type === 'gap') return; const { b, n } = this, two = w >= 1.25;
     const look = { wood: 'doorWood', slit: 'doorWood', grey: 'concrete', pale: '#ecdcbc', office: BLACK, out: BLACK, frameless: '#cfd6da', glazed: 'doorWood', lift: '#9fb0b8' }[type], frame = { grey: 'concrete', office: BLACK, out: BLACK, frameless: null, pale: '#ffffff', lift: '#c9ced1' }[type] ?? (type === 'frameless' ? null : 'doorWood');
     // Doors open into the room they belong to, or away from the corridor.
-    const rooms = [-1, 1].map(s => roomAt(n, ...P(pos, s * 0.4))), into = code ? (rooms[1]?.[0] === code ? 1 : -1) : (['corridor', 'tunnel', 'lobby', 'hall'].includes(rooms[1]?.[1]) || !rooms[1] ? -1 : 1), seen = rooms.some(r => r?.[7]);
+    const rooms = [-1, 1].map(s => roomAt(n, ...P(pos, s * 0.4))), into = code ? (idOf(rooms[1]) === code ? 1 : -1) : (['corridor', 'tunnel', 'lobby', 'hall'].includes(rooms[1]?.[1]) || !rooms[1] ? -1 : 1), seen = rooms.some(r => r?.[7]);
     this.maybe(!seen, () => {
       if (frame) { for (const e of [p, q]) { const [x, z] = P(e, 0); b.box(x, 0, z, flat ? 0.08 : 0.24, DOOR, flat ? 0.24 : 0.08, frame); } const m = P(pos, 0); b.box(m[0], DOOR - 0.04, m[1], flat ? w + 0.08 : 0.24, 0.08, flat ? 0.24 : w + 0.08, frame); }
       const shut = type === 'out' || type === 'lift', lw = (two || shut ? w / 2 : w) - 0.04;
@@ -96,7 +98,7 @@ export class Floor {
         // A unit along the leaf, from hinge to handle.
         const ux = Math.cos(open) * dir, uz = Math.sin(open) * into, leaf = (t, off = 0) => { const a = hinge + ux * t - uz * off, c = uz * t + ux * off; return P(a, c); };
         const end = leaf(lw), start = leaf(0), angle = Math.atan2(-(end[1] - start[1]), end[0] - start[0]), box = (t, y, ww, h, d, paint, o = {}) => { const m = leaf(t); b.box(m[0], y, m[1], ww, h, d, paint, { a: angle, ...o }); };
-        if (type === 'office' || type === 'out' || type === 'glazed') { for (const t of [0.05, lw - 0.05]) box(t, 0.02, 0.1, 2.16, 0.05, look); for (const y of [0.02, 2.06]) box(lw / 2, y, lw, 0.12, 0.05, look); b.side(...leaf(0.1), ...leaf(lw - 0.1), 0.14, 2.06, type === 'office' ? '#dfeeea' : NIGHT, type === 'office' ? { glass: true } : {}); b.side(...leaf(lw - 0.1), ...leaf(0.1), 0.14, 2.06, type === 'office' ? '#dfeeea' : NIGHT, type === 'office' ? { glass: true } : {}); }
+        if (type === 'office' || type === 'out' || type === 'glazed') { for (const t of [0.05, lw - 0.05]) box(t, 0.02, 0.1, 2.16, 0.05, look); for (const y of [0.02, 2.06]) box(lw / 2, y, lw, 0.12, 0.05, look); b.side(...leaf(0.1), ...leaf(lw - 0.1), 0.14, 2.06, type === 'office' ? '#dfeeea' : pane(), type === 'office' ? { glass: true } : {}); b.side(...leaf(lw - 0.1), ...leaf(0.1), 0.14, 2.06, type === 'office' ? '#dfeeea' : pane(), type === 'office' ? { glass: true } : {}); }
         else if (type === 'frameless') { b.side(...leaf(0), ...leaf(lw), 0.03, 2.2, '#bcd3dc', { glass: true }); for (const s of [-0.05, 0.05]) { const h = leaf(lw - 0.1, s); b.cyl(h[0], 0.6, h[1], 0.016, 1.2, '#e6e9ea', {}, 6); } }
         else if (type === 'slit' && (k || !two)) { box(lw / 2, 0.02, lw, 2.18, 0.045, look); for (const s of [-0.028, 0.028]) { const e = [leaf(lw - 0.32, s), leaf(lw - 0.12, s)]; b.side(...e[s > 0 ? 0 : 1], ...e[s > 0 ? 1 : 0], 0.5, 1.95, '#1f2a38'); b.side(...e[s > 0 ? 1 : 0], ...e[s > 0 ? 0 : 1], 0.5, 1.95, '#1f2a38'); } }
         else box(lw / 2, 0.02, lw, 2.18, 0.045, look);
@@ -105,7 +107,7 @@ export class Floor {
       if (type === 'lift') for (const s of [-1, 1]) this.plate(P(pos, s * 0.12), flat, s, 2.45, 0.5, 0.25, (g, a, c) => { write(g, 'M-L1', a / 2, c / 2, 60, a, '#22272d', 800); });
     });
     // The sign stands beside the handle, on the side people come from.
-    const s = -into; if (code) { const room = ROOMS[n].find(r => r[0] === code); const glass = type === 'frameless', side = q + (two ? 0.42 : 0.36); this.plate(P(side, s * (glass ? 0.02 : 0.095)), flat, s, 1.42, 0.44, 0.22, (g, a, c) => this.sign(g, a, c, code, room?.[6])); }
+    const s = -into; if (code) { const room = ROOMS[n].find(r => idOf(r) === code); const glass = type === 'frameless', side = q + (two ? 0.42 : 0.36); this.plate(P(side, s * (glass ? 0.02 : 0.095)), flat, s, 1.42, 0.44, 0.22, (g, a, c) => this.sign(g, a, c, room ? room[0] : code, room?.[6])); }
     if (type === 'out' || (type === 'slit' && !code)) for (const e of [-1, 1]) if (rooms[(e + 1) / 2]) this.plate(P(pos, e * 0.1), flat, e, 2.42, 0.56, 0.24, (g, a, c) => { g.fillStyle = '#12813f'; g.fillRect(0, 0, a, c); write(g, 'EXIT', a / 2, 42, 60, a, '#eafff0', 800); write(g, 'LỐI THOÁT', a / 2, 96, 34, a, '#eafff0', 700); });
   }
   // A small picture on a wall, facing side s.
@@ -118,13 +120,13 @@ export class Floor {
   windows() {
     const { b, n } = this, outs = WALLS[n].filter(w => (w[0] === w[2] && [0, SIZE.w].includes(w[0])) || (w[1] === w[3] && [0, SIZE.d].includes(w[1])));
     for (const [x0, z0, x1, z1, doors = []] of outs) for (const r of ROOMS[n]) {
-      if (['stairs', 'hall', 'void', 'wet'].includes(r[1]) || (r[4] - r[2] < 2.2) || (r[1] === 'plain' && r[3] === 0 && r[2] === 67)) continue; const flat = z0 === z1, c = flat ? z0 : x0;
+      if (['stairs', 'hall', 'void', 'wet'].includes(r[1]) || LOOKS[r[1]].bare || LOOKS[r[1]].own || (r[4] - r[2] < 2.2) || (r[1] === 'plain' && r[3] === 0 && r[2] === 67)) continue; const flat = z0 === z1, c = flat ? z0 : x0;
       if (flat ? r[3] !== c && r[5] !== c : r[2] !== c && r[4] !== c) continue;
       const lo = Math.max(flat ? r[2] : r[3], flat ? x0 : z0), hi = Math.min(flat ? r[4] : r[5], flat ? x1 : z1), len = hi - lo; if (len < 2) continue;
       const s = c === 0 ? 1 : -1, m = Math.max(1, Math.floor(len / 2.9)), forum = r[1] === 'forum', low = 0.85, high = forum ? 3.3 : 2.65;
       this.maybe(!r[7], () => { for (let i = 0; i < m; i++) {
         const at = lo + (i + 0.5) * len / m, w = 1.2, P = (a, o) => flat ? [a, c + s * o] : [c + s * o, a]; if (doors.some(d => Math.abs(d[0] - at) < 1.75)) continue;
-        const right = flat ? s > 0 : s < 0, A = P(right ? at - w / 2 : at + w / 2, HALF + 0.015), B = P(right ? at + w / 2 : at - w / 2, HALF + 0.015); b.side(...A, ...B, low, high, NIGHT, { glow: true });
+        const right = flat ? s > 0 : s < 0, A = P(right ? at - w / 2 : at + w / 2, HALF + 0.015), B = P(right ? at + w / 2 : at - w / 2, HALF + 0.015); b.side(...A, ...B, low, high, pane(), { glow: true });
         const o = HALF + 0.03; for (const d of [-w / 2, 0, w / 2]) b.bar([P(at + d, o)[0], low, P(at + d, o)[1]], [P(at + d, o)[0], high, P(at + d, o)[1]], 0.07, BLACK); for (const y of [low, high]) b.bar([P(at - w / 2, o)[0], y, P(at - w / 2, o)[1]], [P(at + w / 2, o)[0], y, P(at + w / 2, o)[1]], 0.07, BLACK);
       } });
     }
@@ -147,16 +149,6 @@ export class Floor {
       for (const k of [0, 1]) { const A = axis === 'x' ? [x0, k ? z1 : z0] : [k ? x1 : x0, z0], B = axis === 'x' ? [x1, k ? z1 : z0] : [k ? x1 : x0, z1], f = [[A[0], y0 - 0.25, A[1]], [B[0], y1 - 0.25, B[1]], [B[0], y1 + 0.95, B[1]], [A[0], y0 + 0.95, A[1]]]; b.face(f, blue ? 'perforated' : '#e9e6e0'); b.face([...f].reverse(), blue ? 'perforated' : '#e9e6e0'); }
     }
   }
-  cores() {
-    const { b, n } = this;
-    // The main stair climbs around a square well; the two others are plain.
-    this.stairs([[31.3, 5.8, 33.5, 2.6, 0, 1.6, 'z'], [31.3, 0.4, 33.5, 2.6, 1.6, 1.6, 'z'], [31.3, 0.4, 28.4, 2.6, 1.6, 2.9, 'x'], [26, 0.4, 28.4, 2.6, 2.9, 2.9, 'z'], [26, 2.6, 28.2, 5.8, 2.9, 4.3, 'z']], true); this.block(26, 0, 33.9, 5.9);
-    b.box(29.75, 0, 2.75, 3, 1.1, 0.1, 'perforated');
-    this.maybe(true, () => { this.stairs([[2.5, 5.8, 4, 3, 0, 2.1, 'z'], [0.5, 1.6, 4, 3, 2.1, 2.1, 'z'], [0.5, 3, 2, 5.8, 2.1, 4.3, 'z']]); this.block(0, 0, 4.6, 6); this.stairs([[75.6, 3.6, 78.8, 5.2, 0, 2.1, 'x'], [78.8, 0.7, 80.4, 5.2, 2.1, 2.1, 'x'], [78.8, 0.7, 75.6, 2.3, 2.1, 4.3, 'x']]); this.block(75.4, 0, 82, 6.8); });
-    // The plan of this floor, as it hangs on the wall near the stair.
-    const at = { 1: [20, 12.32], 2: [13.8, 12.32], 3: [43, 12.52] }[n]; this.plate(at, true, 1, 1.35, 0.8, 0.4, (g, w, h) => { g.fillStyle = '#f7f9f7'; g.fillRect(0, 0, w, h); g.fillStyle = '#2f7d32'; g.fillRect(0, 0, w, 34); write(g, `TÒA M · TẦNG ${n}`, w / 2, 18, 22, w - 20, '#fff', 800); g.strokeStyle = '#1d2329'; g.lineWidth = 1.4; const k = (w - 20) / SIZE.w; for (const [a, c, d, e] of WALLS[n]) { g.beginPath(); g.moveTo(10 + a * k, 40 + c * k); g.lineTo(10 + d * k, 40 + e * k); g.stroke(); } if (n < 3) g.strokeRect(10, 40, SIZE.w * k, SIZE.d * k); });
-  }
-
   wallDoors(n, z) { return WALLS[n].filter(w => w[1] === z && w[3] === z).flatMap(w => w[4] || []); }
 }
 export function facets(b, at, u0, u1, v0, v1, nu, nv, deep, paint, seed, tints) {

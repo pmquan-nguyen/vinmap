@@ -1,8 +1,8 @@
-// The visit: walk through Building M, change floors, or be led to a room.
+// The visit: walk through a building (?toa=A; Building M without it), change floors, or be led to a room.
 import * as THREE from 'three';
 import { Floor } from './floors.js';
 import { dispose, mark } from './build.js';
-import { LINKS, SIGHTS, SIZE, roomAt, rooms } from './plan.js';
+import { FLOORS, LINKS, PLAN, SIGHTS, SIZE, idOf, load, roomAt, rooms } from './plan.js';
 import { Walk } from './walk.js';
 
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), V = (x, y, z) => new THREE.Vector3(x, y, z), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
@@ -10,6 +10,10 @@ const EYE = 1.62, SPEED = 2.6, calm = matchMedia('(prefers-reduced-motion: reduc
 const plain = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
 
 async function start() {
+  await load(new URLSearchParams(location.search).get('toa')?.toUpperCase());
+  document.title = 'Tham quan ' + PLAN.title; $('name').textContent = PLAN.title; $('view').setAttribute('aria-label', `Mô hình 3D bên trong ${PLAN.name}. Kéo để nhìn quanh, chạm vào sàn để bước tới.`);
+  $('marks').before(...PLAN.about.flatMap(([h, p]) => [el('h2', '', h), el('p', '', p)]));
+  $('floors').hidden = FLOORS.length < 2; $('floors').replaceChildren(...[...FLOORS].reverse().map(n => { const b = el('button', '', String(n)); b.dataset.floor = n; b.setAttribute('aria-label', `Tầng ${n}`); return b; }));
   const canvas = $('view'); let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch { $('where').textContent = 'Trình duyệt này không vẽ được 3D. Hãy thử Chrome hoặc Safari mới.'; return; }
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   // Signs are drawn once, so their typeface has to be here first.
@@ -18,7 +22,7 @@ async function start() {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(68, 1, 0.06, 260); scene.background = new THREE.Color('#22304a');
   const sky = new THREE.HemisphereLight('#ffffff', '#fbf6f0', 2.35), a = new THREE.DirectionalLight('#fff4e2', 0.75), c = new THREE.DirectionalLight('#dfe8ff', 0.4); a.position.set(0.5, 0.75, 0.9); c.position.set(-0.8, 0.3, -0.45); scene.add(sky, a, c);
 
-  const list = rooms(), s = { floor: 0, model: null, walk: null, x: 0, z: 0, y: EYE, yaw: 0, pitch: -0.04, mode: 'walk', marks: false, route: null, auto: false, stick: [0, 0], keys: new Set(), steps: null, az: 0, el: 1.05, zoom: 1, cx: 41, cz: 14, awake: 0, last: 0 };
+  const WORDS = PLAN.words || ['Dựng theo ảnh', 'Theo sơ đồ, chưa có ảnh'], list = rooms(), s = { floor: 0, model: null, walk: null, x: 0, z: 0, y: EYE, yaw: 0, pitch: -0.04, mode: 'walk', marks: false, route: null, auto: false, stick: [0, 0], keys: new Set(), steps: null, az: 0, el: 1.05, zoom: 1, cx: SIZE.w / 2, cz: SIZE.d / 2, awake: 0, last: 0 };
   let W = 1, H = 1, dock = 80, tipTimer; const wake = (ms = 300) => { s.awake = Math.max(s.awake, performance.now() + ms); };
   const tip = (text, ms = 4500) => { $('tip').textContent = text; clearTimeout(tipTimer); if (text) tipTimer = setTimeout(() => { $('tip').textContent = ''; }, ms); };
   const ribbon = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: '#1f6fff', transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); ribbon.renderOrder = 2; ribbon.frustumCulled = false;
@@ -33,8 +37,10 @@ async function start() {
   function show() { const above = s.mode === 'above'; s.model.labels.visible = me.visible = above; for (const g of s.model.group.children) if (g.userData.kind === 'led') g.visible = !above; }
   function stand(n, x, z, tx, tz) { toFloor(n); const p = s.walk.near(x, z, 6) || { x, z }; s.x = p.x; s.z = p.z; s.y = s.walk.y(p.x, p.z) + EYE; if (tx !== undefined) { s.yaw = Math.atan2(tx - p.x, p.z - tz); s.pitch = -0.02; } s.steps = null; follow(); paint(); }
   // Up or down a stair or lift: you come out at the same spot on the other floor.
-  function change(n, link) { const auto = s.auto; stand(n, link.x, link.z, link.x, link.z + 9); s.auto = auto; tip(`Bạn đang ở tầng ${n}.`, 2500); }
-  const linkHere = () => s.mode === 'walk' && LINKS.find(l => Math.hypot(l.x - s.x, l.z - s.z) < 2.4);
+  // Where a stair or lift is on floor f; a long stair ends elsewhere: at { floor: [x, z] }.
+  const spot = (l, f) => l.at?.[f] ? { x: l.at[f][0], z: l.at[f][1] } : { x: l.x, z: l.z };
+  function change(n, link) { const auto = s.auto, p = spot(link, n); stand(n, p.x, p.z, p.x, p.z + 9); s.auto = auto; tip(`Bạn đang ở tầng ${n}.`, 2500); }
+  const linkHere = () => s.mode === 'walk' && LINKS.find(l => { const p = spot(l, s.floor); return Math.hypot(p.x - s.x, p.z - s.z) < 2.4; });
 
   // ---------- the way to a room ----------
   function lead(room) { s.route = { room }; s.auto = false; setMode('walk'); follow(); paint(); if (s.route) tip('Đi theo vệt xanh, hoặc bấm Đưa tôi đi.'); }
@@ -43,7 +49,7 @@ async function start() {
     let target = r.room; r.link = null;
     if (r.room.floor !== s.floor) {
       // The stair or lift with the shortest way on this floor; the straight line stands for the rest.
-      const ways = LINKS.map(l => ({ l, way: s.walk.path(s, l) })).filter(w => w.way).sort((p, q) => p.way.length + Math.hypot(p.l.x - r.room.x, p.l.z - r.room.z) - q.way.length - Math.hypot(q.l.x - r.room.x, q.l.z - r.room.z)); if (!ways.length) { s.route = null; return tip('Không tìm được đường từ chỗ này.'); } r.link = ways[0].l; target = r.link;
+      const ways = LINKS.map(l => ({ l, way: s.walk.path(s, spot(l, s.floor)), out: spot(l, r.room.floor) })).filter(w => w.way).sort((p, q) => p.way.length + Math.hypot(p.out.x - r.room.x, p.out.z - r.room.z) - q.way.length - Math.hypot(q.out.x - r.room.x, q.out.z - r.room.z)); if (!ways.length) { s.route = null; return tip('Không tìm được đường từ chỗ này.'); } r.link = ways[0].l; target = spot(r.link, s.floor);
     }
     const way = s.walk.path(s, target); if (!way) { s.route = null; return tip('Không tìm được đường từ chỗ này.'); }
     r.points = way.points; r.length = way.length; r.end = way.points.at(-1); draw(r.points); beacon.position.set(r.end.x, s.walk.y(r.end.x, r.end.z), r.end.z); beacon.visible = true;
@@ -61,11 +67,11 @@ async function start() {
 
   // ---------- state to screen ----------
   function paint() {
-    const room = s.mode === 'above' ? null : roomAt(s.floor, s.x, s.z), name = s.mode === 'above' ? 'Tòa M, VinUni' : room ? [room[0], room[6]].filter(Boolean).join(' · ') || 'Tòa M' : 'Tòa M';
-    $('name').textContent = name; $('where').textContent = `Tầng ${s.floor}` + (s.mode === 'above' ? '' : ' · ' + (room?.[7] ? 'Dựng theo ảnh' : 'Theo sơ đồ, chưa có ảnh'));
+    const room = s.mode === 'above' ? null : roomAt(s.floor, s.x, s.z), name = s.mode === 'above' ? PLAN.title : room ? [room[0], room[6]].filter(Boolean).join(' · ') || PLAN.name : PLAN.name;
+    $('name').textContent = name; $('where').textContent = `Tầng ${s.floor}` + (s.mode === 'above' ? '' : ' · ' + (room?.[7] ? WORDS[0] : WORDS[1]));
     for (const b of $('floors').children) b.setAttribute('aria-pressed', +b.dataset.floor === s.floor); $('above').textContent = s.mode === 'above' ? 'Đi bộ' : 'Từ trên'; $('above').setAttribute('aria-pressed', s.mode === 'above'); $('stick').hidden = s.mode === 'above'; $('marks').setAttribute('aria-pressed', s.marks);
     const r = s.route; $('route').hidden = !r; if (r) { $('to').textContent = 'Đến ' + title(r.room); $('left').textContent = r.link ? `${Math.round(r.length)} m tới ${r.link.name.toLowerCase().replace('m-l1', 'M-L1')}, rồi ${r.room.floor > s.floor ? 'lên' : 'xuống'} tầng ${r.room.floor}` : `Khoảng ${Math.round(r.length)} m`; $('walk').textContent = s.auto ? 'Dừng' : 'Đưa tôi đi'; }
-    const link = linkHere(), key = link ? link.name + s.floor : ''; if ($('link').dataset.key !== key) { $('link').dataset.key = key; $('link').hidden = !link; $('link').replaceChildren(...(link ? [1, 2, 3].filter(n => n !== s.floor).map(n => { const b = el('button', '', `${n > s.floor ? 'Lên' : 'Xuống'} tầng ${n}`); b.onclick = () => change(n, link); return b; }) : [])); }
+    const link = linkHere(), key = link ? link.name + s.floor : ''; if ($('link').dataset.key !== key) { $('link').dataset.key = key; $('link').hidden = !link; $('link').replaceChildren(...(link ? FLOORS.filter(n => n !== s.floor).map(n => { const b = el('button', '', `${n > s.floor ? 'Lên' : 'Xuống'} tầng ${n}`); b.onclick = () => change(n, link); return b; }) : [])); }
     const h = $('dock').offsetHeight; if (h !== dock) { dock = h; document.documentElement.style.setProperty('--dock', h + 'px'); } wake();
   }
   function setMode(m) { if (s.mode === m) return; s.mode = m; if (m === 'above') { s.cx = SIZE.w / 2; s.cz = SIZE.d / 2; s.zoom = 1; s.az = W < H ? Math.PI / 2 : 0; s.el = 1.12; s.auto = false; tip('Chạm vào chỗ bạn muốn đứng. Kéo để xoay, chụm hai ngón để phóng to.'); } show(); if (s.route?.points) draw(s.route.points); paint(); }
@@ -73,9 +79,9 @@ async function start() {
     const q = plain($('find').value.trim()), out = [], row = (text, small, main, jump) => { const d = el('div'), b = el('button', 'main', text), j = el('button', 'jump', 'Đến ngay'); b.append(el('small', '', small)); b.onclick = () => { picker(false); main(); }; j.onclick = () => { picker(false); jump(); }; j.setAttribute('aria-label', 'Đến ngay ' + text); d.append(b, j); return d; };
     const go = f => { s.route = null; s.auto = false; setMode('walk'); f(); tip('Kéo để nhìn quanh. Dùng cần tròn hoặc chạm vào sàn để đi.'); };
     const sights = SIGHTS.filter(v => plain(v[0]).includes(q)), hits = list.filter(r => plain(title(r)).includes(q));
-    if (sights.length) out.push(el('h2', '', 'Nên xem'), ...sights.map(([t, f, x, z, tx, tz]) => row(t, `Tầng ${f} · Dựng theo ảnh`, () => lead({ code: '', name: t, floor: f, x, z }), () => go(() => stand(f, x, z, tx, tz)))));
-    for (const f of [1, 2, 3]) { const h = hits.filter(r => r.floor === f); if (h.length) out.push(el('h2', '', `Tầng ${f}`), ...h.map(r => row(title(r), r.seen ? 'Dựng theo ảnh' : 'Theo sơ đồ, chưa có ảnh', () => lead(r), () => go(() => stand(f, r.x, r.z, r.mid.x, r.mid.z))))); }
-    $('rows').replaceChildren(...(out.length ? out : [el('p', '', 'Không có phòng nào khớp. Thử số phòng, ví dụ 205.')]));
+    if (sights.length) out.push(el('h2', '', 'Nên xem'), ...sights.map(([t, f, x, z, tx, tz]) => row(t, `Tầng ${f} · ${WORDS[0]}`, () => lead({ code: '', name: t, floor: f, x, z }), () => go(() => stand(f, x, z, tx, tz)))));
+    for (const f of FLOORS) { const h = hits.filter(r => r.floor === f); if (h.length) out.push(el('h2', '', `Tầng ${f}`), ...h.map(r => row(title(r), r.seen ? WORDS[0] : WORDS[1], () => lead(r), () => go(() => stand(f, r.x, r.z, r.mid.x, r.mid.z))))); }
+    $('rows').replaceChildren(...(out.length ? out : [el('p', '', 'Không có phòng nào khớp. Thử tên hoặc số phòng khác.')]));
   }
   function picker(on) { $('picker').hidden = !on; $('pick').setAttribute('aria-expanded', on); if (on) { $('find').value = ''; rowsFor(); $('rows').scrollTop = 0; } }
   $('pick').onclick = () => picker(true); $('shut').onclick = () => picker(false); $('find').oninput = rowsFor;
@@ -142,8 +148,8 @@ async function start() {
   function layout() { W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); wake(); }
   addEventListener('resize', layout); layout();
   // #M205 opens at that room; without it the visit starts in the great hall.
-  function open() { const code = decodeURIComponent(location.hash.slice(1)).toUpperCase(), r = list.find(i => i.code === code); if (r) stand(r.floor, r.x, r.z, r.mid.x, r.mid.z); else { const [, f, x, z, tx, tz] = SIGHTS[0]; stand(f, x, z, tx, tz); } }
+  function open() { const id = decodeURIComponent(location.hash.slice(1)).toLowerCase(), r = list.find(i => i.id.toLowerCase() === id); if (r) stand(r.floor, r.x, r.z, r.mid.x, r.mid.z); else { const [, f, x, z, tx, tz] = SIGHTS[0]; stand(f, x, z, tx, tz); } }
   addEventListener('hashchange', () => { s.route = null; s.auto = false; setMode('walk'); open(); }); open(); tip('Kéo để nhìn quanh. Dùng cần tròn hoặc chạm vào sàn để đi.', 7000);
-  if (window.INSIDE_TEST) window.inside = { s, frame, stand, setMode, lead, tick, renderer, list, paint, SIGHTS, LINKS, change }; else renderer.setAnimationLoop(t => frame(t)); frame(performance.now(), true);
+  if (window.INSIDE_TEST) window.inside = { s, frame, stand, setMode, lead, tick, renderer, list, paint, SIGHTS, LINKS, change, roomAt, idOf, FLOORS }; else renderer.setAnimationLoop(t => frame(t)); frame(performance.now(), true);
 }
 start().catch(e => { console.error(e); $('where').textContent = 'Không dựng được mô hình. Hãy tải lại trang.'; });
