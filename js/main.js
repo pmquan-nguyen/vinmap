@@ -240,10 +240,10 @@ async function start() {
       if (nav.fix.away > 400) return toast(t('gpsFar', metres(nav.fix.away)), 7000);
       plan(); if (!nav.route) return paint();
     }
-    s.pending = false; s.mode = 'nav'; s.said = null; nav.rate = 1; nav.go(source); s.bend = 0; s.arrows = false; if (source === 'sim') sound.open();
+    s.pending = false; s.mode = 'nav'; s.said = null; nav.rate = 1; nav.go(source); s.bend = 0; s.arrows = false; if (source === 'sim') { sound.open(); setTimeout(() => { if (playing()) backfire(3); }, 250); hearing(); }
     setView(street()); lock(true);
   }
-  function finish() { nav.stop(); tilt.stop(); s.arrows = false; rider.stop(); sound.quiet(); $('search').value = ''; lock(false); clear(); setView('above'); flyTo(nav.pos, 420, nav.heading, 0.85, 0); }
+  function finish() { nav.stop(); tilt.stop(); s.arrows = false; rider.stop(); sound.close(); $('search').value = ''; lock(false); clear(); setView('above'); flyTo(nav.pos, 420, nav.heading, 0.85, 0); }
   let screenLock = null;
   async function lock(on) { try { if (on) screenLock = await navigator.wakeLock?.request('screen'); else { await screenLock?.release(); screenLock = null; } } catch { /* not allowed here */ } }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { wake(); if (nav.running) lock(true); } });
@@ -270,8 +270,8 @@ async function start() {
   function inApp() { const app = /FBAN|FBAV|FB_IAB|MESSENGER/i.test(navigator.userAgent) ? 'Messenger' : navigator.userAgent.match(/Instagram|Zalo|TikTok|Line(?=\/)/i)?.[0]; return app ? ' ' + t('inApp', app) : ''; }
   let popped = -1e9;
   function backfire(n) { popped = performance.now(); for (const d of sound.pops(n)) setTimeout(() => rider.bang(), d * 1000); }
-  function pressGas() { if (!playing() || nav.arrived || nav.gas) return; nav.gas = true; $('gas').classList.add('down'); sound.open(); backfire(2); }
-  function letGoGas() { if (!nav.gas) return; nav.gas = false; $('gas').classList.remove('down'); if (nav.running && nav.speed > 8) backfire(3 + Math.floor(Math.random() * 4)); }
+  function pressGas() { if (!playing() || nav.arrived || nav.gas) return; nav.gas = true; $('gas').classList.add('down'); sound.open(); backfire(3); }
+  function letGoGas() { if (!nav.gas) return; nav.gas = false; $('gas').classList.remove('down'); if (nav.running) backfire(4 + Math.floor(Math.random() * 4)); }
   function hold(id, down, up) {
     const b = $(id);
     b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch { /* finger already gone */ } down(); });
@@ -299,12 +299,17 @@ async function start() {
     else { sound.drum(0.35, 1.05); sound.whistle(true, 1.42); sound.boing(2.3); sound.tada(2.6); setTimeout(() => { if (nav.running) backfire(4); }, 3500); }
   }
   $('wheelie').onclick = () => stunt('wheelie'); $('backflip').onclick = () => stunt('backflip');
-  $('sound').onclick = () => { sound.set(!sound.on); store.set('sound', sound.on ? '1' : '0'); paintTools(); };
+  // Turning the sound on also lets off a few bangs, so it is clear at once whether it can be heard.
+  $('sound').onclick = () => { sound.set(!sound.on || sound.blocked); store.set('sound', sound.on ? '1' : '0'); if (sound.on) { backfire(4); hearing(); } paintTools(); };
+  const hearing = () => setTimeout(() => { if (playing() && sound.blocked) toast(t('soundNo') + inApp(), 9000); }, 1200);
+  // iPhones accept the end of a touch as permission for sound, not its start.
+  for (const k of ['touchend', 'click']) document.addEventListener(k, () => { if (playing()) sound.open(); }, { passive: true });
   nav.addEventListener('bump', () => { if (performance.now() - (s.bumped || -1e9) > 2500) { s.bumped = performance.now(); sound.bonk(); } });
   let stunting = false;
   function playFrame(dt) {
     const on = playing() && !nav.arrived, aim = nav.free ? s.arrows ? s.hands : tilt.value : 0;
     nav.steer = on ? aim : 0; s.bend = lerp(s.bend, nav.steer, 1 - Math.exp(-dt * 7)); if (Math.abs(s.bend) < 0.002) s.bend = 0;
+    if (on && nav.gas && performance.now() - popped > 1300 && Math.random() < dt * 1.5) backfire(2);
     if (on) sound.engine(clamp(nav.speed / 25, 0, 1), nav.gas); else sound.quiet();
     if (stunting !== rider.busy) { stunting = rider.busy; paintTools(); }
   }
