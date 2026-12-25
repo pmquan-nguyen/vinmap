@@ -184,6 +184,8 @@ function groups(f, list, w) {
 }
 // Round lamps in the ceiling of the open hall.
 function hallLamps(f, x0, z0, x1, z1) { for (let x = x0 + 1.4; x < x1; x += 2.8) for (let z = z0 + 1.3; z < z1; z += 2.6) f.b.lamp(x, z, 3.388); }
+// The lime carpet along the courtyard glass, carried on from part 1 on both floors.
+function limeStrip(f) { f.b.up(33, 19, 51, 20.92, 0.004, isSurface('acommonlime') ? 'acommonlime' : '#8fbf3f'); }
 const THEATRE = { x: 36, z: 10, w: 16, d: 8.4, turn: 1 };
 
 const looks = {
@@ -204,7 +206,7 @@ export const floor1 = {
   sights: [['Bậc ngồi học và cầu thang gỗ', 1, 53, 18.6, 40, 13.5], ['Phòng thảo luận A102', 1, 33.55, 5, 35.2, 1.5]],
   detail(f) {
     const { b } = f;
-    theatre(f, THEATRE); groups(f, G1, W1);
+    theatre(f, THEATRE); groups(f, G1, W1); limeStrip(f);
     // The floor above, seen from below: the white edge of the opening, its glass rail and the slats over it.
     const ring = [[36, 10], [49, 10], [49, 18.4], [36, 18.4]];
     ring.forEach(([x0, z0], i) => { const [x1, z1] = ring[(i + 1) % 4]; b.side(x0, z0, x1, z1, 3.4, 4.3, '#f4f3f0'); if (i !== 1) b.face([[x0, 4.35, z0], [x1, 4.35, z1], [x1, 5.35, z1], [x0, 5.35, z0]], '#bcd3dc', { glass: true }); });
@@ -234,8 +236,7 @@ export const floor2 = {
     b.up(36, 10, 49, 18.4, -4.31, 'darkvinyl');
     const ring = [[36, 10], [49, 10], [49, 18.4], [36, 18.4]];
     ring.forEach(([x0, z0], i) => { const [x1, z1] = ring[(i + 1) % 4]; b.side(x0, z0, x1, z1, -0.9, 0, '#f4f3f0'); b.side(x0, z0, x1, z1, -4.31, -0.9, '#dedbd3'); });
-    // Lime strips along the courtyard glass, carried on from part 1.
-    for (let x = 33.4; x < 50; x += 3.2) b.up(x, 19.2 + (Math.round(x) % 2) * 0.5, x + 2.6, 19.4 + (Math.round(x) % 2) * 0.5, 0.008, isSurface('acommonlime') ? 'acommonlime' : '#8fbf3f');
+    limeStrip(f);
     rail(f, 36, 10, 49, 10); rail(f, 49, 12.8, 49, 18.4); rail(f, 49, 18.4, 36, 18.4); rail(f, 36, 18.4, 36, 12.8);
     f.block(36, 10, 49, 18.4);
     slats(f, 36, 49, 3.4, () => [10, 18.4], { step: 0.5 });
