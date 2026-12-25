@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { dist, ringArea, heading, angleDiff } from './geo.js';
 import { box } from './shapes.js';
+import { mainGate, fountainSquare, serviceGate } from './campus-models.js';
 
 function add(t, geometry, matrix, slot) {
   const g = geometry.index ? geometry.toNonIndexed() : geometry;
@@ -34,6 +35,8 @@ export function decorate(t, b, lm, { wall, top, slot: named }) {
   };
   for (const part of lm.model) {
     const w = part.width || 10, d = part.depth || w, h = part.height || 8, y = part.base ?? b.height, slot = part.color === 'roof' ? top : part.color ? named(part.color) : wall;
+    const own = { mainGate, fountainSquare, serviceGate }[part.part];
+    if (own) { const m = at(part, 0, part.turn ? -part.turn * Math.PI / 180 : 0); own((g, c) => add(t, g, m, named(c)), part); }
     if (part.part === 'box') add(t, new THREE.BoxGeometry(w, h, d), at(part, y + h / 2), slot);
     if (part.part === 'sphere') add(t, new THREE.SphereGeometry(w / 2, 24, 16), at(part, y + w / 2), slot);
     if (part.part === 'statue') statue(t, at(part, 0), part.scale || 1, wall);

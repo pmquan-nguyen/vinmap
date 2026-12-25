@@ -143,7 +143,7 @@ async function start() {
       if (crane) Object.assign(l, crane);
       l.category = 'landmark'; l.roof = crane ? 60 : cluster ? 8 : Math.max(l.building?.height || 0, Number(l.height) || 0, l.model?.[0].part === 'arch' ? l.model[0].height : 0);
       items.push({ type: cluster ? 'zone' : lake ? 'water' : 'landmark', data: l, x: l.x, z: l.z, y: cluster ? 95 : l.roof + (lake ? 0 : 4), rank: cluster ? 78 : lake ? 40 : l.id === 'vinuni-tower' || l.id === 'vincom-mega-mall' ? 90 : site ? 45 : 60,
-        from: cluster ? 600 : 0, far: /^(vinuni-(building|sports|stand|rose|front|amphi|stadium)|vinschool|hai-au-parking)/.test(l.id) ? 1100 : 6000, near: 0 });
+        from: cluster ? 600 : 0, far: /^(vinuni-(building|sports|stand|rose|front|north|dorm|amphi|stadium)|vinschool|hai-au-parking)/.test(l.id) ? 1100 : 6000, near: 0 });
     }
     const seen = new Set(map.landmarks.flatMap(l => [l.name, l.name_en].map(plain))), lakes = new Set(map.landmarks.map(l => l.osm_id));
     for (const b of map.buildings) {
