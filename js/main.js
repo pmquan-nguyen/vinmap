@@ -474,7 +474,8 @@ async function start() {
   paint(); setView('above'); flyTo(home, config.home.distance * (W < H ? 1.35 : 1), config.home.bearing * RAD, 0.95, 0); wake(3000);
   // Coming back from a visit opens the same place again.
   const back = map.places.find(p => '#' + encodeURIComponent(p.id) === location.hash); if (back) choose(back);
-  if (new URLSearchParams(location.search).has('test')) window.app = { frame, nav, s, map, choose, setView, launch, finish, world, camera, router, flyTo, renderer, view, rider, sound, tilt, stunt };
+  // Test access to the app's insides, on a developer's own machine only.
+  if (['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('test')) window.app = { frame, nav, s, map, choose, setView, launch, finish, world, camera, router, flyTo, renderer, view, rider, sound, tilt, stunt };
   else renderer.setAnimationLoop(n => frame(n));
   frame(performance.now(), true);
   $('load').remove();
