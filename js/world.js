@@ -47,7 +47,8 @@ export class World {
     this.bounds = { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity };
     this.index(map); this.solidMats = [];
     // The other parts of the map belong to it from the start, even before they are drawn.
-    for (const r of map.config.regions || []) { const [a, b] = [toWorld(r.box.slice(0, 2)), toWorld(r.box.slice(2))], o = this.bounds; r.edge = { x0: a.x, z0: b.z, x1: b.x, z1: a.z }; for (const k of ['x0', 'z0']) o[k] = Math.min(o[k], r.edge[k]); for (const k of ['x1', 'z1']) o[k] = Math.max(o[k], r.edge[k]); }
+    const edges = b => { const p = toWorld(b.slice(0, 2)), q = toWorld(b.slice(2)); return { x0: p.x, z0: q.z, x1: q.x, z1: p.z }; };
+    for (const r of map.config.regions || []) { const o = this.bounds; r.edge = edges(r.box); r.near = (r.boxes || [r.box]).map(edges); for (const k of ['x0', 'z0']) o[k] = Math.min(o[k], r.edge[k]); for (const k of ['x1', 'z1']) o[k] = Math.max(o[k], r.edge[k]); }
     placeVenues(this, map.places.filter(p => !p.area), map.sizes);
     buildAreas(this);
     this.buildSky(); this.buildGround(); buildBuildings(this); buildStreet(this);

@@ -3,7 +3,8 @@
 
 Usage: python3 tools/prepare_data.py SOURCE_DIR data/ [MOVED.json]
        python3 tools/prepare_data.py TRAU_QUY_SOURCE data/trau-quy/
-MOVED.json lists the ids of buildings and areas that belong to another part of the map and are left out here.
+MOVED.json lists the ids of buildings and areas that belong to Trâu Quỳ and are left out here. The food places inside the
+shapes in parts.geojson, beside it, are marked as Trâu Quỳ's.
 SOURCE_DIR holds roads, buildings, areas, places and landmarks as .geojson.
 Only the fields the app uses are kept, one feature per line.
 """
@@ -25,8 +26,18 @@ def shorten(c):
     return [round(v, 7) for v in c[:2]] if isinstance(c[0], (int, float)) else [shorten(x) for x in c]
 
 
+def inside(p, ring):
+    hit = False
+    for (ax, ay), (bx, by) in zip(ring, ring[1:]):
+        if (ay > p[1]) != (by > p[1]) and p[0] < (bx - ax) * (p[1] - ay) / (by - ay) + ax:
+            hit = not hit
+    return hit
+
+
 def main(src, out, moved=None):
     gone = {k: set(v) for k, v in json.loads(Path(moved).read_text('utf-8')).items() if isinstance(v, list)} if moved else {}
+    gone['buildings'] = gone.get('buildings', set()) | gone.get('buildings_dropped_here_too', set())
+    town = [f['geometry']['coordinates'][0] for f in json.loads(Path(moved).with_name('parts.geojson').read_text('utf-8'))['features']] if moved else []
     for name, keep in KEEP.items():
         path = Path(src) / f'{name}.geojson'
         if not path.exists():
@@ -41,6 +52,8 @@ def main(src, out, moved=None):
                 continue
             if props.get('kind') == 'tree':
                 continue  # the map shows no trees
+            if name == 'places' and any(inside(f['geometry']['coordinates'], r) for r in town):
+                props['area'] = 'trau-quy'
             geometry = {'type': f['geometry']['type'], 'coordinates': shorten(f['geometry']['coordinates'])}
             rows.append(json.dumps({'type': 'Feature', 'properties': props, 'geometry': geometry}, ensure_ascii=False, separators=(',', ':')))
         text = '{"type":"FeatureCollection","features":[\n' + ',\n'.join(rows) + '\n]}\n'

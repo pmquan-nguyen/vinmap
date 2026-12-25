@@ -20,6 +20,13 @@
   },
   "campusFront": 211.8,
   "credit": "© OpenStreetMap contributors, Overture Maps Foundation",
+  "regions": [
+    {
+      "id": "trau-quy",
+      "box": [105.9198, 20.9962, 105.9535, 21.0268],
+      "boxes": [[105.9198, 20.9975, 105.94, 21.0268], [105.94, 21.0015, 105.9535, 21.0215], [105.9396, 20.9964, 105.944, 21.0017]]
+    }
+  ],
   "models": {
     "vinuni-tower": [
       {

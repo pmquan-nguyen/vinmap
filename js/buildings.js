@@ -182,7 +182,8 @@ export function buildBuildings(world) {
   };
 
   map.buildings.forEach((b, i) => {
-    const own = b.landmark;
+    // In the old town a landmark without colours of its own looks like any house.
+    const own = world.plainTown && !b.landmark?.wall_color && !b.landmark?.model ? null : b.landmark;
     if (own) custom(b.id, own);
     if (b.replaced) return;
     const area = Math.abs(ringArea(b.outer)), zone = b.campus ? null : b.zone;
