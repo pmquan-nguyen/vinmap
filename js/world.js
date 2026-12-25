@@ -207,6 +207,7 @@ export class World {
       for (const k of ['under', 'over', 'walls', 'signs']) all[k].push(...a[k]);
       Object.assign(all.stats, a.stats); fresh(); await rest();
     }
+    this.partShapes = [from, this.painted.length];
     r.areas = all; r.buildGround(); fresh(); await rest();
     const cells = new Map(), key = p => Math.floor(p.x / 400) + ',' + Math.floor(p.z / 400);
     for (const b of map.buildings) { const k = key(b.center); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(b); }

@@ -71,6 +71,17 @@ To update the data: `python3 tools/prepare_data.py SOURCE_DIR data/`, then `pyth
 - Trees are left out on purpose, in the scene and in `tools/prepare_data.py`.
 - Turn restrictions, traffic lights and live traffic are not in the data.
 
+## Trâu Quỳ
+
+Trâu Quỳ is a part of its own (`regions` in `data/config.json`, `js/regions.js`), so that opening the page stays quick. Its roads and food places follow
+just after the page opens; its houses and the five parts in `js/areas/trau-quy/` load only when the view, the position or the destination comes near.
+
+    python3 tools/prepare_data.py OCEAN_PARK_SOURCE data/ TRAU_QUY_SOURCE/moved-from-op1.json
+    python3 tools/prepare_data.py TRAU_QUY_SOURCE data/trau-quy/
+
+Always give the moved list for Ocean Park 1: without it a corner of Trâu Quỳ is drawn twice. Most of the food places come from "Danh sách cơ sở kinh doanh
+thực phẩm, UBND xã Gia Lâm, 5/2026", which is credited on each card.
+
 ## Detailed areas
 
 `js/areas/part-01.js` to `part-10.js` add recognisable detail to ten parts of the development. `js/areas.js` gives each part its
