@@ -35,6 +35,13 @@ function basin(f) {
   }
   // Water: a thin tint that the bottom shows through.
   b.up(x0, z0, x1, z1, -0.14, '#2f93ad', { glass: true });
+  // The bright windows mirrored in the water: faint broken streaks along the window side and the far end.
+  const shine = (p, q, za, zb) => b.up(p, za, q, zb, -0.13, '#ffffff', { glass: true });
+  for (let i = 0; i < 13; i++) {
+    const x = 11.4 + i * 4.75 + (i % 2) * 0.08;
+    for (const dx of [-0.9, 0, 0.9]) { const p = Math.max(x + dx - 0.33, x0), q = Math.min(x + dx + 0.33, x1); if (q > p) for (const [za, zb] of [[z1 - 1.5, z1 - 0.05], [z1 - 3.6, z1 - 1.9]]) shine(p, q, za, zb); }
+  }
+  for (let z = 35.5; z < z1; z += 4.5) for (const dz of [-0.8, 0, 0.8]) for (const [p, q] of [[x1 - 2.2, x1 - 0.05], [x1 - 5, x1 - 2.8]]) shine(p, q, z + dz - 0.3, z + dz + 0.3);
   // Lane ropes; the far half of the middle one is yellow.
   for (let i = 1; i < 8; i++) for (let k = 0; k < 50; k++) {
     const paint = i === 4 && k > 27 ? (k % 2 ? '#e0a92e' : '#c98a1f') : k % 2 ? '#c92f2a' : '#9e1f22';
