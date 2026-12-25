@@ -1,0 +1,11 @@
+Map data: roads.json, buildings.json, areas.json, landmarks.json and places.json
+
+Contains information from OpenStreetMap, (c) OpenStreetMap contributors, and from
+the Overture Maps Foundation, changed and combined for this map.
+
+This database is made available under the Open Database License (ODbL) 1.0:
+https://opendatacommons.org/licenses/odbl/1-0/
+Credit: https://www.openstreetmap.org/copyright
+
+The program code and the shop models are not part of this database and are not
+offered under this licence.
