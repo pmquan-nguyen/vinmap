@@ -17,7 +17,7 @@ export class Floor {
   }
   // Runs fn with everything in it marked as guessed.
   maybe(guess, fn) { const was = this.b.guess; this.b.guess = guess; fn(); this.b.guess = was; }
-  block(x0, z0, x1, z1) { this.blocks.push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)]); }
+  block(x0, z0, x1, z1) { if (this.place) { const [x, z, k] = this.place; x0 = x + k * x0; x1 = x + k * x1; z0 = z + k * z0; z1 = z + k * z1; } this.blocks.push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)]); }
   solid(x, y, z, w, h, d, paint, o) { this.b.box(x, y, z, w, h, d, paint, o); this.block(x - w / 2, z - d / 2, x + w / 2, z + d / 2); }
 
   rooms() {
