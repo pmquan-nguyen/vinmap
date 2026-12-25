@@ -4,6 +4,8 @@ import { addSurfaces } from './surfaces.js';
 
 const BUILDINGS = { M: () => import('./m.js'), A: () => import('./a.js'), B: () => import('./b.js'), K: () => import('./k.js') };
 
+export const TITLES = { M: 'Tòa M, Giảng đường', A: 'Tòa A, Thư viện', B: 'Tòa B, Hội trường', K: 'Tòa K, Thể thao trong nhà' };
+
 // Looks shared by rooms. h is the height of the ceiling. A building may add its own, with these extras:
 // own: walls, floor and ceiling are drawn in detail(); bare: no windows and lamps of the usual kind; dado: [height, paint] of a band along the foot of the walls.
 export const LOOKS = {
@@ -34,10 +36,10 @@ export const LOOKS = {
 // Door kinds: wood, grey, slit (wood with a glass slit), office (black frame), frameless, glazed (wood and glass), out (to the outside, shut), gap.
 // fire: red stands with extinguishers: [x, z].
 // links: where a floor can be left for another one, and the spot to stand on. sights: good places to begin: [name, floor, x, z, x and z to look at].
-export let PLAN, SIZE, FLOORS, ROOMS, WALLS, FIRE, LINKS, SIGHTS;
+export let ID, PLAN, SIZE, FLOORS, ROOMS, WALLS, FIRE, LINKS, SIGHTS;
 
 export async function load(id) {
-  PLAN = (await (BUILDINGS[id] || BUILDINGS.M)()).default; SIZE = PLAN.size; LINKS = PLAN.links; FLOORS = Object.keys(PLAN.floors).map(Number);
+  ID = BUILDINGS[id] ? id : 'M'; PLAN = (await BUILDINGS[ID]()).default; SIZE = PLAN.size; LINKS = PLAN.links; FLOORS = Object.keys(PLAN.floors).map(Number);
   const gather = what => Object.fromEntries(FLOORS.map(n => [n, PLAN.floors[n].flatMap(part => part[what] || [])]));
   ROOMS = gather('rooms'); WALLS = gather('walls'); FIRE = gather('fire'); SIGHTS = FLOORS.flatMap(n => gather('sights')[n]);
   for (const part of FLOORS.flatMap(n => PLAN.floors[n])) { Object.assign(LOOKS, part.looks); addSurfaces(part.surfaces); }

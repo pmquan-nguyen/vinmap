@@ -19,6 +19,9 @@ import { Regions } from './regions.js';
 import { toLonLat, toWorld, dist, clamp, lerp, angleDiff, heading } from './geo.js';
 import { t, nameOf, noteOf, useOf, metres, plain, lang, setLang, store } from './i18n.js';
 
+// Buildings that can be walked through, see inside/: theatre, library, sports complex and Building M.
+const INSIDE = { 'b:vinuni-phase2-M': 'M', 'b:8f17fde0-fd16-4c02-a34c-35e09634f18a': 'A', 'b:1990f7f5-24c2-43cd-bb44-bf15e0b9be50': 'B', 'b:cbd7f287-d558-450d-98ff-0357cae859a3': 'K' };
+
 const $ = id => document.getElementById(id), body = document.body, RAD = Math.PI / 180;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const ARROWS = {
@@ -396,8 +399,7 @@ async function start() {
     if (p.week) more.prepend(...hoursTable(p));
     if (p.shop) assistant.ready().then(({ reports }) => { if (reports) { const b = el('button', 'wrong', t('wrong')); b.onclick = () => assistant.report(p); more.append(b); } });
     if (tours.has(p.id)) { const v = el('a', 'tour', t('tour')); v.href = 'tour/index.html#' + encodeURIComponent(p.id); more.append(v); }
-    // Building M can be walked through; see inside/.
-    if (p.id === 'b:vinuni-phase2-M') { const v = el('a', 'tour', t('inside')); v.href = 'inside/index.html'; card.append(v); }
+    if (INSIDE[p.id]) { const v = el('a', 'tour', t('inside')); v.href = 'inside/index.html?toa=' + INSIDE[p.id]; card.append(v); }
     card.append(go, more);
   }
 

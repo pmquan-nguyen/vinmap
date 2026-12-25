@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Floor } from './floors.js';
 import { dispose, mark } from './build.js';
-import { FLOORS, LINKS, PLAN, SIGHTS, SIZE, idOf, load, roomAt, rooms } from './plan.js';
+import { FLOORS, ID, LINKS, PLAN, SIGHTS, SIZE, TITLES, idOf, load, roomAt, rooms } from './plan.js';
 import { Walk } from './walk.js';
 
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), V = (x, y, z) => new THREE.Vector3(x, y, z), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
@@ -81,6 +81,7 @@ async function start() {
     const sights = SIGHTS.filter(v => plain(v[0]).includes(q)), hits = list.filter(r => plain(title(r)).includes(q));
     if (sights.length) out.push(el('h2', '', 'Nên xem'), ...sights.map(([t, f, x, z, tx, tz]) => row(t, `Tầng ${f} · ${WORDS[0]}`, () => lead({ code: '', name: t, floor: f, x, z }), () => go(() => stand(f, x, z, tx, tz)))));
     for (const f of FLOORS) { const h = hits.filter(r => r.floor === f); if (h.length) out.push(el('h2', '', `Tầng ${f}`), ...h.map(r => row(title(r), r.seen ? WORDS[0] : WORDS[1], () => lead(r), () => go(() => stand(f, r.x, r.z, r.mid.x, r.mid.z))))); }
+    const others = Object.entries(TITLES).filter(([id, name]) => id !== ID && plain(name).includes(q)); if (others.length) out.push(el('h2', '', 'Tòa khác'), ...others.map(([id, name]) => { const d = el('div'), a = el('a', 'main', name); a.href = '?toa=' + id; d.append(a); return d; }));
     $('rows').replaceChildren(...(out.length ? out : [el('p', '', 'Không có phòng nào khớp. Thử tên hoặc số phòng khác.')]));
   }
   function picker(on) { $('picker').hidden = !on; $('pick').setAttribute('aria-expanded', on); if (on) { $('find').value = ''; rowsFor(); $('rows').scrollTop = 0; } }
