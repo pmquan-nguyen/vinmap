@@ -20,7 +20,7 @@ import { toLonLat, toWorld, dist, clamp, lerp, angleDiff, heading } from './geo.
 import { t, nameOf, noteOf, useOf, metres, plain, lang, setLang, store } from './i18n.js';
 
 // Buildings that can be walked through, see inside/: theatre, library, sports complex and Building M.
-const INSIDE = { 'b:vinuni-phase2-M': 'M', 'b:8f17fde0-fd16-4c02-a34c-35e09634f18a': 'A', 'b:1990f7f5-24c2-43cd-bb44-bf15e0b9be50': 'B', 'b:cbd7f287-d558-450d-98ff-0357cae859a3': 'K' };
+const INSIDE = { 'b:vinuni-phase2-M': 'M', 'vinuni-library': 'A', 'vinuni-auditorium': 'B', 'vinuni-sports': 'K' };
 
 const $ = id => document.getElementById(id), body = document.body, RAD = Math.PI / 180;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
