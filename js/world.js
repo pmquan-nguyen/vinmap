@@ -42,7 +42,7 @@ export class World {
   constructor(map) {
     this.map = map; this.scene = new THREE.Scene();
     this.slots = new Map(); this.painted = []; this.customColors = new Map(); this.customNight = new Map();
-    this.nearMeshes = []; this.night = false;
+    this.nearMeshes = []; this.night = false; this.dark = 0;
     this.bGrid = new Grid(40); this.rGrid = new Grid(40); this.aGrid = new Grid(80);
     this.bounds = { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity };
     this.index(map); this.solidMats = [];
@@ -224,11 +224,12 @@ export class World {
 
   // Writes the colours of the day or the night into the given meshes.
   paint(list) {
-    const on = this.night, p = on ? NIGHT : DAY, colors = [], c = new THREE.Color();
+    const k = this.dark, colors = [], c = new THREE.Color(), n = new THREE.Color();
     for (const [name, i] of this.slots) {
       const m = name.match(/^(wall|roof)(\d+)$/), own = this.customColors?.get(name);
-      if (own) { const dark = on && this.customNight.get(name); c.set(dark || own); if (on && !dark) c.multiplyScalar(0.33); }
-      else c.set(m ? p[m[1] + 's'][m[2]] : p[name]);
+      if (own) { const dark = this.customNight.get(name); c.set(own); n.set(dark || own); if (!dark) n.multiplyScalar(0.33); }
+      else { const of = p => m ? p[m[1] + 's'][m[2]] : p[name]; c.set(of(DAY)); n.set(of(NIGHT)); }
+      c.lerp(n, k);
       colors.push(c.r * 65535, c.g * 65535, c.b * 65535);
     }
     for (const { g, slot } of list) {
@@ -238,14 +239,16 @@ export class World {
     }
   }
 
-  setNight(on) {
-    this.night = on; this.paint(this.painted); if (this.lampGlow) this.lampGlow.value = on ? 0.72 : 0;
-    const p = on ? NIGHT : DAY;
-    this.sky.material.uniforms.top.value.set(p.skyTop); this.sky.material.uniforms.low.value.set(p.skyLow);
-    this.scene.fog.color.set(p.skyLow);
-    this.hemi.color.set(p.fill); this.hemi.groundColor.set(p.bounce); this.hemi.intensity = p.fillPower;
-    this.sun.color.set(p.sun); this.sun.intensity = p.sunPower;
-    for (const m of this.wallMats) { m.emissive.set(on ? 0xffffff : 0); m.emissiveIntensity = on ? 0.75 : 0; }
+  // From 0, full day, to 1, night. In between, the sky warms and the lamps come on.
+  setNight(level) {
+    const k = this.dark = Number(level), low = Math.sin(Math.PI * Math.min(1, k * 1.25)), lamps = Math.min(1, k * 1.6);
+    this.night = k > 0.5; this.paint(this.painted); if (this.lampGlow) this.lampGlow.value = 0.72 * lamps * (k > 0.2);
+    const mix = (c, name, warm, much = 0) => c.set(DAY[name]).lerp(new THREE.Color(NIGHT[name]), k).lerp(new THREE.Color(warm ?? 0), low * much), between = name => DAY[name] + (NIGHT[name] - DAY[name]) * k;
+    mix(this.sky.material.uniforms.top.value, 'skyTop', 0x6a5f9a, 0.35); mix(this.sky.material.uniforms.low.value, 'skyLow', 0xffa45e, 0.7);
+    this.scene.fog.color.copy(this.sky.material.uniforms.low.value);
+    mix(this.hemi.color, 'fill'); mix(this.hemi.groundColor, 'bounce'); this.hemi.intensity = between('fillPower');
+    mix(this.sun.color, 'sun', 0xffb070, 0.6); this.sun.intensity = between('sunPower');
+    for (const m of this.wallMats) { m.emissive.set(k ? 0xffffff : 0); m.emissiveIntensity = 0.75 * lamps; }
     this.shadowStale = true;
   }
 
