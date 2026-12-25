@@ -2,10 +2,20 @@
   // Cloudflare Worker that serves the site. Only dist/ goes public, never the repository itself.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "vinmap",
+  "main": "server/worker.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "build": { "command": "npm run build" },
-  "assets": { "directory": "./dist" },
-  // Cloudflare refuses to build previews of other branches without this block.
-  "previews": {}
+  // Files are served without the Worker. Only /api/ reaches it.
+  "assets": { "directory": "./dist", "run_worker_first": ["/api/*"] },
+  // For the food finder; see "AI and reports" in README.md. Cloudflare makes the database on the first deploy, so it has no id here.
+  "ai": { "binding": "AI" },
+  "d1_databases": [{ "binding": "DB" }],
+  // Keep error messages only: no log of who called which address.
+  "observability": { "logs": { "enabled": true, "invocation_logs": false } },
+  // Previews of other branches get only what is listed here. No database, so their reports can't mix with real ones.
+  "previews": {
+    "ai": { "binding": "AI" },
+    "observability": { "logs": { "enabled": true, "invocation_logs": false } }
+  }
 }

@@ -28,6 +28,8 @@ const T = {
     loadFail: 'Không tải được bản đồ. Kiểm tra kết nối rồi tải lại trang.', noGl: 'Trình duyệt không hiển thị được đồ họa 3D. Hãy thử Chrome, Safari hoặc Firefox mới.', inM: '{0} nữa, {1}', gpsStop: 'Ngừng dùng vị trí',
   },
 };
+// Text of a part of the app that keeps its own words.
+export function addText(en, vi) { Object.assign(T.en, en); Object.assign(T.vi, vi); }
 export const store = {
   get(k) { try { return localStorage.getItem('opmap.' + k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem('opmap.' + k, v); } catch { /* private mode */ } },
