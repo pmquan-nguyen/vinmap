@@ -6,6 +6,7 @@ import { decorate } from './landmarks.js';
 import { CAMPUS_COLORS } from './campus-models.js';
 import { dist, inRing, ringArea, clamp, closestOnSegment } from './geo.js';
 import { DAY } from './world.js';
+import { drawWalls } from './areas.js';
 
 const VILLA = {
   'Ngọc Trai': { roof: 'villaRed', walls: ['cream', 'white', 'stone'] }, 'San Hô': { roof: 'villaSlate', walls: ['white', 'cream', 'stone'] },
@@ -53,7 +54,7 @@ export function buildBuildings(world) {
     mats[k] = new THREE.MeshLambertMaterial({ vertexColors: true, map: texture(L.w, 128, g => L.paint(g)), emissiveMap: texture(L.w, 128, g => { fill(g, '#000', 0, 0, L.w, 128); L.lit(g); }), emissive: 0x000000 });
   }
   world.wallMats = Object.values(mats);
-  const solid = new Bucket(), plates = [];
+  const solid = world.areas.far, plates = [];
   const custom = (id, lm) => { world.customColors.set('lm' + id + 'w', lm.wall_color || '#f6e9d2'); world.customColors.set('lm' + id + 'r', lm.roof_color || '#b5593c'); };
 
   // A wall panel with its texture scaled to whole bays of about 3.4 m.
@@ -66,8 +67,11 @@ export function buildBuildings(world) {
   const parapet = (b, y, h, color) => { const u = solid.tile(b.center); walls(u, b.outer, y, y + h, color, true, true); walls(u, b.outer, y, y + h, color, false, true); };
   const canopy = (ring, y, thick, color, tile) => { const u = solid.tile(tile); flatPolygon(u, ring, [], y + thick, color); walls(u, ring, y, y + thick, color, true, true); };
 
+  // A detailed area may give a building colours of its own.
+  const styled = (b, k, slot) => b.style?.[k] ?? slot;
+
   function tower(b) {
-    const c = b.cluster, [, wall, accent] = TOWER.find(([re]) => re.test(b.name)), top = b.height, W = slot(c ? 'lm' + c.id + 'w' : wall), A = slot(c ? 'lm' + c.id + 'a' : accent), base = slot(c?.base_color ? 'lm' + c.id + 'b' : 'podium'), foot = Math.min(4.6, top / 4);
+    const c = b.cluster, [, wall, accent] = TOWER.find(([re]) => re.test(b.name)), top = b.height, W = styled(b, 'wall', slot(c ? 'lm' + c.id + 'w' : wall)), A = styled(b, 'accent', slot(c ? 'lm' + c.id + 'a' : accent)), base = styled(b, 'base', slot(c?.base_color ? 'lm' + c.id + 'b' : 'podium')), foot = Math.min(4.6, top / 4);
     for (const s of sides(b.outer)) {
       if (s.l < 0.1) continue;
       panel(s.l > 6 ? 'shop' : 'house', s, 0, s.l, 0, foot, base, 1);
@@ -77,7 +81,7 @@ export function buildBuildings(world) {
       else { panel('tower', s, 0, m0, foot, top, W); panel('house', s, m0, m0 + strip, foot, top, A); panel('tower', s, m0 + strip, s.l, foot, top, W); }
     }
     for (const h of b.holes) walls(B.house.tile(b.center), h, 0, top, W, false);
-    flatPolygon(solid.tile(b.center), b.outer, b.holes, top, slot('flatRoof')); parapet(b, top, 1.8, A);
+    flatPolygon(solid.tile(b.center), b.outer, b.holes, top, styled(b, 'roof', slot('flatRoof'))); parapet(b, top, 1.8, A);
     canopy(grow(b.outer, 1.3), foot, 0.45, slot('slab'), b.center);
     const o = box(b.outer);
     if (o) for (const k of [-0.24, 0.24]) {
@@ -91,14 +95,14 @@ export function buildBuildings(world) {
   }
 
   function office(b, own) {
-    const W = own ? slot('lm' + b.id + 'w') : slot('tower3');
+    const W = styled(b, 'wall', own ? slot('lm' + b.id + 'w') : slot('tower3'));
     walls(B.glass.tile(b.center), b.outer, b.base, b.height, W, true);
-    flatPolygon(solid.tile(b.center), b.outer, b.holes, b.height, own ? slot('lm' + b.id + 'r') : slot('flatRoof'));
+    flatPolygon(solid.tile(b.center), b.outer, b.holes, b.height, styled(b, 'roof', own ? slot('lm' + b.id + 'r') : slot('flatRoof')));
   }
 
   function mall(b) {
-    for (const s of sides(b.outer)) { if (s.l < 0.1) continue; panel('shop', s, 0, s.l, 0, 5.5, slot('white'), 1); panel('glass', s, 0, s.l, 5.5, b.height, slot('lm' + b.id + 'w')); }
-    flatPolygon(solid.tile(b.center), b.outer, b.holes, b.height, slot('lm' + b.id + 'r')); parapet(b, b.height, 1.6, slot('white')); canopy(grow(b.outer, 1.6), 5.5, 0.5, slot('slab'), b.center);
+    for (const s of sides(b.outer)) { if (s.l < 0.1) continue; panel('shop', s, 0, s.l, 0, 5.5, slot('white'), 1); panel('glass', s, 0, s.l, 5.5, b.height, styled(b, 'wall', slot('lm' + b.id + 'w'))); }
+    flatPolygon(solid.tile(b.center), b.outer, b.holes, b.height, styled(b, 'roof', slot('lm' + b.id + 'r'))); parapet(b, b.height, 1.6, slot('white')); canopy(grow(b.outer, 1.6), 5.5, 0.5, slot('slab'), b.center);
   }
 
   function shops(b, i, zone) {
@@ -107,7 +111,7 @@ export function buildBuildings(world) {
       if (s.l < 0.1) continue;
       const shop = b.fronts?.[edge] || [], front = s.l > 4 && world.roadNear({ x: (s.a.x + s.b.x) / 2 + s.nx * 3, z: (s.a.z + s.b.z) / 2 + s.nz * 3 }, 17), n = front ? Math.max(1, Math.round(s.l / 5.2)) : 1, step = s.l / n;
       for (let k = 0; k < n; k++) {
-        const id = Math.floor(Math.abs(s.a.x * 3 + s.a.z * 5)) + k, wall = slot(v.walls[id % 3]);
+        const id = Math.floor(Math.abs(s.a.x * 3 + s.a.z * 5)) + k, wall = styled(b, 'wall', slot(v.walls[id % 3]));
         panel(front ? 'shop' : 'house', s, k * step, (k + 1) * step, 0, foot, wall, 1);
         panel('house', s, k * step, (k + 1) * step, foot, top, wall);
         // A shop with a model of its own has its own sign and awning.
@@ -118,19 +122,19 @@ export function buildBuildings(world) {
       }
     }
     for (const h of b.holes) walls(B.house.tile(b.center), h, 0, top, slot(v.walls[0]), false);
-    flatPolygon(solid.tile(b.center), b.outer, b.holes, top, slot('flatRoof')); parapet(b, top, 0.9, slot(v.walls[i % 3]));
+    flatPolygon(solid.tile(b.center), b.outer, b.holes, top, styled(b, 'roof', slot('flatRoof'))); parapet(b, top, 0.9, styled(b, 'accent', styled(b, 'wall', slot(v.walls[i % 3]))));
   }
 
   function villa(b, i, zone) {
-    const v = VILLA[zone], wall = slot(v.walls[i % 3]), o = box(b.outer), u = solid.tile(b.center);
+    const v = VILLA[zone] || VILLA['San Hô'], wall = styled(b, 'wall', slot(v.walls[i % 3])), o = box(b.outer), u = solid.tile(b.center);
     walls(B.house.tile(b.center), b.outer, b.base, b.height, wall, true);
-    if (o && o.fill > 0.66) hipRoof(u, grow(o.corners, 0.55), b.height, slot(v.roof));
-    else { flatPolygon(u, b.outer, b.holes, b.height, slot('flatRoof')); parapet(b, b.height, 0.9, wall); }
+    if (o && o.fill > 0.66 && b.style?.shape !== 'flat') hipRoof(u, grow(o.corners, 0.55), b.height, styled(b, 'roof', slot(v.roof)));
+    else { flatPolygon(u, b.outer, b.holes, b.height, styled(b, 'roof', slot('flatRoof'))); parapet(b, b.height, 0.9, wall); }
   }
 
   // Campus buildings: the roof and a band above the ground floor show what the building is for.
   function campus(b, own) {
-    const use = slot(b.use === 'parking' ? 'garage' : b.use), wall = slot(own ? 'lm' + b.id + 'w' : 'cream'), foot = Math.min(4.4, b.height * 0.5), u = solid.tile(b.center);
+    const use = slot(b.use === 'parking' ? 'garage' : b.use), wall = styled(b, 'wall', slot(own ? 'lm' + b.id + 'w' : 'cream')), foot = Math.min(4.4, b.height * 0.5), u = solid.tile(b.center);
     for (const s of sides(b.outer)) {
       if (s.l < 0.1) continue;
       if (b.height < 7) { panel('house', s, 0, s.l, b.base, b.height, wall); continue; }
@@ -146,16 +150,16 @@ export function buildBuildings(world) {
 
   function plain(b, i, own) {
     const t = B.house.tile(b.center), u = solid.tile(b.center), key = own ? 'lm' + b.id + 'w' : 'wall' + (i * 7 % DAY.walls.length);
-    const wall = slot(key), top = slot(own ? 'lm' + b.id + 'r' : 'flatRoof'), open = b.kind === 'roof', y0 = open ? Math.max(b.base, b.height - 0.6) : b.base;
+    const wall = styled(b, 'wall', slot(key)), top = styled(b, 'roof', slot(own ? 'lm' + b.id + 'r' : 'flatRoof')), open = b.kind === 'roof', y0 = open ? Math.max(b.base, b.height - 0.6) : b.base;
     walls(t, b.outer, y0, b.height, wall, true);
     for (const h of b.holes) walls(t, h, y0, b.height, wall, false);
-    if (!open && !own && b.outer.length === 4 && !b.holes.length && b.height < 18 && Math.abs(ringArea(b.outer)) < 420) return hipRoof(u, b.outer, b.height, slot('roof' + (i * 5 % DAY.roofs.length)));
+    if (!open && !own && b.style?.shape !== 'flat' && b.outer.length === 4 && !b.holes.length && b.height < 18 && Math.abs(ringArea(b.outer)) < 420) return hipRoof(u, b.outer, b.height, styled(b, 'roof', slot('roof' + (i * 5 % DAY.roofs.length))));
     flatPolygon(u, b.outer, b.holes, b.height, top);
     if (!open && b.height > 6) parapet(b, b.height, 0.9, wall);
   }
 
   function garage(b, own) {
-    const deck = slot(own ? 'lm' + b.id + 'w' : 'slab'), n = Math.max(2, Math.round(b.height / 3.2)), step = b.height / n;
+    const deck = styled(b, 'wall', slot(own ? 'lm' + b.id + 'w' : 'slab')), n = Math.max(2, Math.round(b.height / 3.2)), step = b.height / n;
     walls(solid.tile(b.center), grow(b.outer, -1.6), 0, b.height - 0.2, slot('accentSlate'), true, true);
     for (let i = 0; i <= n; i++) { const y = Math.max(0, i * step - 0.4); canopy(b.outer, y, 0.35, deck, b.center); walls(solid.tile(b.center), b.outer, y + 0.35, y + 1.1, deck, true, true); }
   }
@@ -176,6 +180,7 @@ export function buildBuildings(world) {
   map.buildings.forEach((b, i) => {
     const own = b.landmark;
     if (own) custom(b.id, own);
+    if (b.replaced) return;
     const area = Math.abs(ringArea(b.outer)), zone = b.campus ? null : b.zone;
     if (own?.kind === 'office_tower' || (b.kind === 'office' && b.height > 60)) office(b, own);
     else if (b.campus && b.use in USES) campus(b, own);
@@ -195,8 +200,15 @@ export function buildBuildings(world) {
     m.stand = at;
     decorate(solid.tile(at), { center: at, height: 0 }, m, { wall: slot('lm' + m.id + 'w'), top: slot('lm' + m.id + 'r'), slot });
   }
+  drawWalls(world.areas.walls, B);
+  // Signs from the areas: a board whose left end, direction and facing follow from where it stands and looks.
+  for (const g of world.areas.signs) {
+    const h = g.height || 1.6, l = h * 4 + 1, a = (g.turn || 0) * Math.PI / 180, n = { x: Math.sin(a), z: -Math.cos(a) }, d = { x: n.z, z: -n.x };
+    plates.push({ s: { a: { x: g.x - d.x * l / 2, z: g.z - d.z * l / 2 }, dx: d.x, dz: d.z, nx: n.x, nz: n.z, l }, text: g.text, y: g.y || 0, h });
+  }
   for (const k in B) world.emit(B[k], mats[k], { cast: true, solid: true });
   world.emit(solid, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { cast: true, solid: true });
+  world.emit(world.areas.near, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { solid: true, meshes: world.nearMeshes = [] });
   namePlates(world, plates);
   towerSigns(world);
 }
@@ -240,9 +252,10 @@ function towerSigns(world) {
 
 // Tower names on the walls: large near the roof, small above the entrance.
 function namePlates(world, plates) {
-  const names = [...new Set(plates.map(p => p.text))], rows = 32, cols = 4;
-  const tex = texture(1024, 2048, g => {
-    fill(g, '#17324d', 0, 0, 1024, 2048); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const names = [...new Set(plates.map(p => p.text))], rows = 32, cols = 8;
+  if (names.length > rows * cols) console.warn('Too many sign texts:', names.length);
+  const tex = texture(2048, 2048, g => {
+    fill(g, '#17324d', 0, 0, 2048, 2048); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
     names.forEach((n, i) => { g.font = '800 46px "Be Vietnam Pro", "Segoe UI", sans-serif'; g.fillText(n, (i % cols + 0.5) * 256, (Math.floor(i / cols) + 0.54) * 64, 240); });
   });
   const b = new Bucket();

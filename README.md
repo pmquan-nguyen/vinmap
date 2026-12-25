@@ -60,3 +60,9 @@ To update the data: `python3 tools/prepare_data.py SOURCE_DIR data/`, then `pyth
 - The routing uses a private campus gate only when a trip starts or ends behind it. Whether riders may enter is up to campus security.
 - Trees are left out on purpose, in the scene and in `tools/prepare_data.py`.
 - Turn restrictions, traffic lights and live traffic are not in the data.
+
+## Detailed areas
+
+`js/areas/part-01.js` to `part-10.js` add recognisable detail to ten parts of the development. `js/areas.js` gives each part its
+helpers and merges the result into the shared meshes: big shapes are always drawn, fine detail only near the camera. A part
+that fails is left out and the plain map stays. The ground is one mesh in painting order, drawn after the buildings.

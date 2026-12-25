@@ -46,6 +46,7 @@ export const plain = s => String(s || '').normalize('NFD').replace(/[\u0300-\u03
 export const useOf = p => (lang === 'en' ? p.use_en || p.use_vi : p.use_vi) || '';
 // The data's notes are in English. These are all of its sentences, in Vietnamese.
 const NOTES = [
+  ['Placed at the building in its address; shop door not confirmed.', 'Đặt tại tòa nhà ghi trong địa chỉ, chưa xác nhận cửa quán.'],
   [/Mall hours, not the shop’s own\./, 'Đây là giờ của trung tâm thương mại, không phải giờ riêng của quán.'],
   [/From the mall’s page\./, 'Theo trang của trung tâm thương mại.'],
   [/From the restaurant’s website, for all its branches\./, 'Theo trang web của nhà hàng, áp dụng cho mọi chi nhánh.'],

@@ -4,7 +4,7 @@ import { Bucket, vert, quad, flatPolygon, box } from './shapes.js';
 
 const SPORTS = [['pickleball', /pickle/i], ['basketball', /basket/i], ['volleyball', /volley/i], ['badminton', /badminton/i], ['tabletennis', /table/i], ['tennis', /tennis/i], ['football', /foot|soccer|sân cỏ/i]];
 
-export function drawCourts(world, mat) {
+export function drawCourts(world, lay) {
   const floor = new Bucket(), lines = new Bucket(), mark = world.slot('mark');
   for (const a of world.map.areas) {
     if (a.kind !== 'pitch' || a.class === 'track') continue;
@@ -27,7 +27,7 @@ export function drawCourts(world, mat) {
     }
   }
   floor.tiles.forEach(faceUp); lines.tiles.forEach(faceUp);
-  world.emit(floor, mat, { order: -64 }); world.emit(lines, mat, { order: -63 });
+  lay(floor, -64); lay(lines, -63);
 }
 // Turn any triangle that faces the ground.
 function faceUp(t) {
@@ -55,7 +55,7 @@ export function buildStreet(world) {
     block(t, p.x, 0.45, p.z, 2.6, 0.1, 0.5, turn, world.slot('slab')); block(t, p.x + 2.9 * c, 0, p.z + 2.9 * s, 0.1, 2.9, 0.1, turn, S); block(t, p.x + 2.9 * c, 2.3, p.z + 2.9 * s, 0.7, 0.7, 0.08, turn, world.slot('awn2'));
   }
   // Sites mapped as under construction: a tower crane, no invented building.
-  for (const a of map.areas) if (a.kind === 'construction' && a.name) {
+  for (const a of map.areas) if (a.kind === 'construction' && a.name && !a.built) {
     const o = box(a.outer); if (!o) continue;
     const Y = world.slot('crane'), p = o.at(o.w * 0.12, o.h * 0.1), t = b.tile(p), h = 58, turn = 0.7, c = Math.cos(turn), s = Math.sin(turn);
     block(t, p.x, 0, p.z, 2, h, 2, turn, Y); block(t, p.x + 15 * c, h, p.z + 15 * s, 46, 1.5, 1.5, turn, Y); block(t, p.x - 9 * c, h - 2.5, p.z - 9 * s, 5, 3, 2.4, turn, world.slot('accentSlate'));

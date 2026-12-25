@@ -24,7 +24,7 @@ export function flatPolygon(t, outer, holes, y, slot) {
     for (const i of [a, d, b]) vert(t, all[i].x, y, all[i].y, 0, 1, 0, 0, 0, slot);
 }
 
-// Flat ribbon along a line, with a round cap at each vertex so corners join.
+// Flat ribbon along a line. Ends are round; a bend gets just the wedge that joins its two sides.
 export function ribbon(t, pts, w, y, slot) {
   const h = w / 2;
   for (let i = 1; i < pts.length; i++) {
@@ -34,11 +34,24 @@ export function ribbon(t, pts, w, y, slot) {
     const q = [[a.x + nx, a.z + nz], [b.x + nx, b.z + nz], [b.x - nx, b.z - nz], [a.x - nx, a.z - nz]];
     for (const k of [0, 1, 2, 0, 2, 3]) vert(t, q[k][0], y, q[k][1], 0, 1, 0, 0, 0, slot);
   }
-  for (const p of pts) for (let k = 0; k < 10; k++) {
-    const a = k / 10 * Math.PI * 2, b = (k + 1) / 10 * Math.PI * 2;
-    vert(t, p.x, y, p.z, 0, 1, 0, 0, 0, slot);
-    vert(t, p.x + Math.sin(b) * h, y, p.z + Math.cos(b) * h, 0, 1, 0, 0, 0, slot);
-    vert(t, p.x + Math.sin(a) * h, y, p.z + Math.cos(a) * h, 0, 1, 0, 0, 0, slot);
+  // Angles run from +z towards +x, so that every triangle faces up.
+  const fan = (p, from, sweep, n) => {
+    for (let k = 0; k < n; k++) {
+      const a = from + sweep * k / n, b = from + sweep * (k + 1) / n;
+      vert(t, p.x, y, p.z, 0, 1, 0, 0, 0, slot);
+      vert(t, p.x + Math.sin(b) * h, y, p.z + Math.cos(b) * h, 0, 1, 0, 0, 0, slot);
+      vert(t, p.x + Math.sin(a) * h, y, p.z + Math.cos(a) * h, 0, 1, 0, 0, 0, slot);
+    }
+  };
+  const p = pts.filter((q, i) => !i || dist(q, pts[i - 1]) >= 0.01), way = i => Math.atan2(p[i + 1].x - p[i].x, p[i + 1].z - p[i].z), half = Math.PI / 2, caps = w > 4 ? 6 : 4;
+  if (p.length < 2) return;
+  const loop = p.length > 3 && dist(p[0], p.at(-1)) < 0.01;
+  if (!loop) { fan(p[0], way(0) + half, Math.PI, caps); fan(p.at(-1), way(p.length - 2) - half, Math.PI, caps); }
+  for (let i = loop ? 0 : 1; i < p.length - 1; i++) {
+    const a = way(i ? i - 1 : p.length - 2), turn = Math.atan2(Math.sin(way(i) - a), Math.cos(way(i) - a));
+    if (Math.abs(turn) < 0.02) continue;
+    // The gap opens on the outside of the bend.
+    if (turn > 0) fan(p[i], a - half, turn, Math.ceil(turn / 0.6)); else fan(p[i], a + turn + half, -turn, Math.ceil(-turn / 0.6));
   }
 }
 

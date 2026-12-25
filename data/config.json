@@ -88,13 +88,6 @@
         "color": "roof"
       }
     ],
-    "paris": [
-      {
-        "part": "eiffel",
-        "height": 30,
-        "open": 16
-      }
-    ],
     "zurich": [
       {
         "part": "clock",
