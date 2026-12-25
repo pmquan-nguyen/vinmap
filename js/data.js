@@ -45,7 +45,7 @@ export async function loadMap(onProgress = () => {}) {
       map.buildings.push({
         id: p.osm_id || p.id, whole: p.part_of_osm_id || p.osm_id, name: p.name || '', name_en: p.name_en || '', kind: p.building || 'yes', campus: !!p.campus, zone: p.zone || null, home: p.home_type || null, use: p.function || null, use_vi: p.function_label || '', use_en: p.function_label_en || '', rough: p.outline === 'approximate', status: p.status || '',
         outer, holes: poly.slice(1).map(ring).filter(r => r.length > 2),
-        height: num(p.height) || (levels ? levels * 3.4 + 1 : TYPICAL_HEIGHT[p.building] || 11),
+        height: config.heights?.[p.osm_id || p.id] || num(p.height) || (levels ? levels * 3.4 + 1 : TYPICAL_HEIGHT[p.building] || 11),
         base: num(p.min_height) || 0, center: centroid(outer),
       });
     }
