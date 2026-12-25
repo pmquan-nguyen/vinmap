@@ -18,6 +18,8 @@ const TOWER = [
   [/^(Zenpark|The Pavilion)/, 'tower4', 'accentGold'], [/^/, 'tower1', 'accentSlate'],
 ];
 
+// Roofs of the narrow houses in the old town: concrete, and sheet metal in a few colours.
+const TOWN = ['flatRoof', 'flatRoof', 'plant', 'roof0', 'accentBlue', 'roof2', 'villaSlate'];
 const USES = { lab: 1, classroom: 1, library: 1, office: 1, canteen: 1, dormitory: 1, sports: 1, hall: 1, hotel: 1, parking: 1 };
 
 function texture(w, h, paint) {
@@ -48,13 +50,15 @@ const LOOKS = {
 };
 
 export function buildBuildings(world) {
-  const { map } = world, slot = n => world.slot(n), B = {}, mats = {};
+  const { map } = world, slot = n => world.slot(n), B = {};
+  // Later parts of the map share the materials of the first.
+  const mats = world.wallLooks || {};
   for (const k in LOOKS) {
-    const L = LOOKS[k]; B[k] = new Bucket();
-    mats[k] = new THREE.MeshLambertMaterial({ vertexColors: true, map: texture(L.w, 128, g => L.paint(g)), emissiveMap: texture(L.w, 128, g => { fill(g, '#000', 0, 0, L.w, 128); L.lit(g); }), emissive: 0x000000 });
+    const L = LOOKS[k]; B[k] = new Bucket(world.tileSize);
+    mats[k] ??= new THREE.MeshLambertMaterial({ vertexColors: true, map: texture(L.w, 128, g => L.paint(g)), emissiveMap: texture(L.w, 128, g => { fill(g, '#000', 0, 0, L.w, 128); L.lit(g); }), emissive: 0x000000 });
   }
-  world.wallMats = Object.values(mats);
-  const solid = world.areas.far, plates = [];
+  if (!world.wallLooks) { world.wallLooks = mats; world.wallMats = Object.values(mats); world.solidMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); }
+  const solid = world.areas.far, plates = world.plates || [];
   const custom = (id, lm) => { world.customColors.set('lm' + id + 'w', lm.wall_color || '#f6e9d2'); world.customColors.set('lm' + id + 'r', lm.roof_color || '#b5593c'); };
 
   // A wall panel with its texture scaled to whole bays of about 3.4 m.
@@ -150,12 +154,12 @@ export function buildBuildings(world) {
 
   function plain(b, i, own) {
     const t = B.house.tile(b.center), u = solid.tile(b.center), key = own ? 'lm' + b.id + 'w' : 'wall' + (i * 7 % DAY.walls.length);
-    const wall = styled(b, 'wall', slot(key)), top = styled(b, 'roof', slot(own ? 'lm' + b.id + 'r' : 'flatRoof')), open = b.kind === 'roof', y0 = open ? Math.max(b.base, b.height - 0.6) : b.base;
+    const wall = styled(b, 'wall', slot(key)), top = styled(b, 'roof', slot(own ? 'lm' + b.id + 'r' : world.plainTown ? TOWN[Math.floor(Math.abs(b.center.x * 7 + b.center.z * 3)) % TOWN.length] : 'flatRoof')), open = b.kind === 'roof', y0 = open ? Math.max(b.base, b.height - 0.6) : b.base;
     walls(t, b.outer, y0, b.height, wall, true);
     for (const h of b.holes) walls(t, h, y0, b.height, wall, false);
-    if (!open && !own && b.style?.shape !== 'flat' && b.outer.length === 4 && !b.holes.length && b.height < 18 && Math.abs(ringArea(b.outer)) < 420) return hipRoof(u, b.outer, b.height, styled(b, 'roof', slot('roof' + (i * 5 % DAY.roofs.length))));
+    if (!open && !own && b.style?.shape !== 'flat' && (!world.plainTown || b.height < 7) && b.outer.length === 4 && !b.holes.length && b.height < 18 && Math.abs(ringArea(b.outer)) < 420) return hipRoof(u, b.outer, b.height, styled(b, 'roof', slot('roof' + (i * 5 % DAY.roofs.length))));
     flatPolygon(u, b.outer, b.holes, b.height, top);
-    if (!open && b.height > 6) parapet(b, b.height, 0.9, wall);
+    if (!open && b.height > 6 && (!world.plainTown || own || b.name || Math.abs(ringArea(b.outer)) > 500)) parapet(b, b.height, 0.9, wall);
   }
 
   function garage(b, own) {
@@ -194,7 +198,7 @@ export function buildBuildings(world) {
     if (own?.model && own.building === b) decorate(solid.tile(b.center), b, own, { wall: slot('lm' + b.id + 'w'), top: slot('lm' + b.id + 'r'), slot });
   });
   for (const [name, colour] of Object.entries(CAMPUS_COLORS)) world.customColors.set(name, colour);
-  for (const m of map.landmarks) if (m.model && !m.building) {
+  if (!world.unfinished) for (const m of map.landmarks) if (m.model && !m.building) {
     custom(m.id, m);
     const at = m.model[0].at ? toWorld(m.model[0].at) : m.model[0].open ? clear(m, m.model[0].open) : m;
     m.stand = at;
@@ -207,8 +211,10 @@ export function buildBuildings(world) {
     plates.push({ s: { a: { x: g.x - d.x * l / 2, z: g.z - d.z * l / 2 }, dx: d.x, dz: d.z, nx: n.x, nz: n.z, l }, text: g.text, y: g.y || 0, h });
   }
   for (const k in B) world.emit(B[k], mats[k], { cast: true, solid: true });
-  world.emit(solid, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { cast: true, solid: true });
-  world.emit(world.areas.near, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { solid: true, meshes: world.nearMeshes = [] });
+  world.emit(solid, world.solidMat, { cast: true, solid: true });
+  if (world.plates) return;
+  world.nearMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  world.emit(world.areas.near, world.nearMat, { solid: true, meshes: world.nearMeshes });
   namePlates(world, plates);
   towerSigns(world);
 }
@@ -251,11 +257,12 @@ function towerSigns(world) {
 }
 
 // Tower names on the walls: large near the roof, small above the entrance.
-function namePlates(world, plates) {
-  const names = [...new Set(plates.map(p => p.text))], rows = 32, cols = 8;
+export function namePlates(world, plates) {
+  if (!plates.length) return;
+  const names = [...new Set(plates.map(p => p.text))], rows = 32, cols = names.length > 128 ? 8 : names.length > 64 ? 4 : 2;
   if (names.length > rows * cols) console.warn('Too many sign texts:', names.length);
-  const tex = texture(2048, 2048, g => {
-    fill(g, '#17324d', 0, 0, 2048, 2048); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const tex = texture(cols * 256, 2048, g => {
+    fill(g, '#17324d', 0, 0, cols * 256, 2048); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
     names.forEach((n, i) => { g.font = '800 46px "Be Vietnam Pro", "Segoe UI", sans-serif'; g.fillText(n, (i % cols + 0.5) * 256, (Math.floor(i / cols) + 0.54) * 64, 240); });
   });
   const b = new Bucket();

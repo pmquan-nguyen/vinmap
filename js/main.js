@@ -13,6 +13,7 @@ import { Sound } from './sound.js';
 import { Tilt } from './tilt.js';
 import { readHours, openState, clockOf, weekRows, vietnamNow } from './hours.js';
 import { readPoint } from './find.js';
+import { Regions } from './regions.js';
 import { toLonLat, toWorld, dist, clamp, lerp, angleDiff, heading } from './geo.js';
 import { t, nameOf, noteOf, useOf, metres, plain, lang, setLang, store } from './i18n.js';
 
@@ -146,9 +147,11 @@ async function start() {
   }
 
   // ---------- text on the map ----------
-  for (const p of map.places) p.shop = shopKind(p);
+  const describe = p => { p.shop = shopKind(p); p.week = readHours(p.opening_hours); };
+  map.places.forEach(describe);
   const labels = new Labels($('labels'), d => choose(d), world);
   function buildLabels() {
+    buildings.length = 0;
     const items = [], roof = p => { const b = world.buildingAt(p); return b ? b.height : 0; };
     for (const p of map.places) {
       const v = p.venue, mall = p.inside?.startsWith('Vincom'); p.roof = roof(p);
@@ -183,14 +186,32 @@ async function start() {
     labels.set(items);
   }
   const buildings = [], streets = [];
-  { // One entry for each street name, at the middle of the street.
-    const by = new Map(); for (const r of map.roads) if (r.name) { if (!by.has(r.name)) by.set(r.name, []); by.get(r.name).push(...r.pts); }
+  // One entry for each street name, at the middle of the street.
+  function addStreets(roads) {
+    const by = new Map(); for (const r of roads) if (r.name) { if (!by.has(r.name)) by.set(r.name, []); by.get(r.name).push(...r.pts); }
     for (const [name, pts] of by) {
       const c = pts.reduce((a, p) => ({ x: a.x + p.x / pts.length, z: a.z + p.z / pts.length }), { x: 0, z: 0 }), p = pts.reduce((a, q) => dist(q, c) < dist(a, c) ? q : a);
       streets.push({ id: 'street:' + name, name: name[0].toUpperCase() + name.slice(1), category: 'street', x: p.x, z: p.z, roof: 0 });
     }
   }
-  buildLabels();
+  addStreets(map.roads); buildLabels();
+  // The rest of the map comes later; one step of its building fits between two pictures.
+  const regions = new Regions(world, () => new Promise(done => { wake(300); setTimeout(done, 24); }));
+  regions.addEventListener('roads', ({ detail: r }) => {
+    for (const k in routers) delete routers[k];
+    r.places.forEach(describe); addStreets(r.roads); times = null; buildLabels();
+    if (s.mode === 'preview' && !nav.route) { plan(); overview(); }
+    if (s.mode !== 'nav') paint(); wake();
+  });
+  regions.addEventListener('built', () => { venues.list = map.places.filter(p => p.venue); buildLabels(); if (s.mode === 'preview') paintCard(); wake(1500); });
+  let lookAt = 0;
+  function lookAhead(now) {
+    if (now - lookAt < 300 && now > lookAt) return; lookAt = now;
+    const spots = [{ ...nav.pos, reach: nav.running ? 900 : 250 }];
+    if (s.view === 'above') spots.unshift({ x: view.at.x, z: view.at.z, reach: Math.min(1200, 150 + view.at.d * 0.4) });
+    if (s.dest) spots.unshift({ x: s.dest.x, z: s.dest.z, reach: 100 });
+    regions.near(spots);
+  }
   const venues = new Venues(world, map.places), cutaway = new Cutaway(world);
   venues.onReady = () => wake();
 
@@ -258,7 +279,6 @@ async function start() {
   let tours = new Set();
   fetch('tour/ids.json').then(r => r.ok ? r.json() : []).then(ids => { tours = new Set(ids); if (s.mode === 'preview') paint(); }).catch(() => {});
   // ---------- opening hours ----------
-  for (const p of map.places) p.week = readHours(p.opening_hours);
   // What to say about a shop right now. Unknown hours are called unknown, never guessed.
   function hoursNow(p) {
     if (!p.week) return { cls: 'unknown', word: p.opening_hours ? t('readHours', p.opening_hours) : t('noHours'), rest: '' };
@@ -287,7 +307,7 @@ async function start() {
   const CAMERA = '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="M4 17l5-4 3.5 3 3.5-4 4.5 5"/></svg>';
   function mapsLink(p, cls) {
     const where = p.address || '', a = el('a', cls); a.innerHTML = CAMERA; a.append(el('span', '', t('photosOn')));
-    a.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([p.name, where, /ocean park|gia lam/.test(plain(where)) ? '' : 'Vinhomes Ocean Park, Gia Lâm'].filter(Boolean).join(', '));
+    a.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([p.name, where, /ocean park|gia lam/.test(plain(where)) ? '' : p.area ? 'Trâu Quỳ, Gia Lâm' : 'Vinhomes Ocean Park, Gia Lâm'].filter(Boolean).join(', '));
     a.target = '_blank'; a.rel = 'noopener noreferrer'; return a;
   }
   function photoStrip(p) {
@@ -333,7 +353,7 @@ async function start() {
     if (p.at && !gps) { const b = el('button', 'fromHere', t('asStart')); b.onclick = startHere; modes.after(b); }
     if (p.category === 'street') card.append(el('p', 'note', t('midStreet')));
     if (p.at && r?.lastLeg > 60) card.append(el('p', 'note', t('farRoad', metres(r.lastLeg))));
-    if (!r) card.append(el('p', 'note', t('noRoute')));
+    if (!r) card.append(el('p', 'note', t(regions.pending ? 'roadsComing' : 'noRoute')));
     else if (r.gate) card.append(el('p', 'note', t('gate')));
     if (p.rough) more.append(el('p', 'note', t('rough')));
     if (p.status && p.status !== 'built') more.append(el('p', 'note', t(p.kind === 'construction_site' ? 'site' : 'unfinished')));
@@ -570,7 +590,7 @@ async function start() {
     if (!force && !nav.running && nav.source !== 'gps' && now > awake) return;
     playFrame(dt); nav.update(dt);
     if (s.dest) sign.text(titleOf(s.dest), metres(nav.running ? nav.left + nav.route.lastLeg : nav.route ? nav.route.length + nav.route.lastLeg : dist(nav.pos, s.dest)));
-    cameraFrame(dt, now); shopFrame(now);
+    cameraFrame(dt, now); shopFrame(now); lookAhead(now);
     if (world.shadowDirty) { renderer.shadowMap.needsUpdate = true; world.shadowDirty = false; }
     renderer.render(scene, camera); paintLegend();
     const clearBoxes = [];
@@ -594,10 +614,11 @@ async function start() {
   // Coming back from a visit opens the same place again.
   const back = map.places.find(p => '#' + encodeURIComponent(p.id) === location.hash); if (back) choose(back);
   // Test access to the app's insides, on a developer's own machine only.
-  if (['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('test')) window.app = { frame, nav, s, map, choose, setView, launch, finish, world, camera, router, flyTo, renderer, view, rider, sound, tilt, stunt };
+  if (['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('test')) window.app = { regions, frame, nav, s, map, choose, setView, launch, finish, world, camera, router, flyTo, renderer, view, rider, sound, tilt, stunt };
   else renderer.setAnimationLoop(n => frame(n));
   frame(performance.now(), true);
   $('load').remove();
+  setTimeout(() => regions.loadRoads(), 700);
 }
 function fail(key) { $('bar').hidden = true; $('loadText').textContent = t(key); }
 $('load').firstElementChild.textContent = t('title');

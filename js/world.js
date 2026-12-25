@@ -1,8 +1,8 @@
 // Builds the 3D scene from the loaded map.
 import * as THREE from 'three';
-import { Grid, inRing, closestOnSegment, dist } from './geo.js';
+import { toWorld, Grid, inRing, closestOnSegment, dist } from './geo.js';
 import { Bucket, TILE, vert, flatPolygon, ribbon } from './shapes.js';
-import { buildBuildings } from './buildings.js';
+import { buildBuildings, namePlates } from './buildings.js';
 import { drawCourts, buildStreet } from './street.js';
 import { placeVenues } from './venues.js';
 import { buildAreas, NEAR } from './areas.js';
@@ -42,28 +42,31 @@ export class World {
   constructor(map) {
     this.map = map; this.scene = new THREE.Scene();
     this.slots = new Map(); this.painted = []; this.customColors = new Map(); this.customNight = new Map();
-    this.index();
-    placeVenues(this, map.places, map.sizes);
+    this.nearMeshes = []; this.night = false;
+    this.bGrid = new Grid(40); this.rGrid = new Grid(40); this.aGrid = new Grid(80);
+    this.bounds = { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity };
+    this.index(map); this.solidMats = [];
+    // The other parts of the map belong to it from the start, even before they are drawn.
+    for (const r of map.config.regions || []) { const [a, b] = [toWorld(r.box.slice(0, 2)), toWorld(r.box.slice(2))], o = this.bounds; r.edge = { x0: a.x, z0: b.z, x1: b.x, z1: a.z }; for (const k of ['x0', 'z0']) o[k] = Math.min(o[k], r.edge[k]); for (const k of ['x1', 'z1']) o[k] = Math.max(o[k], r.edge[k]); }
+    placeVenues(this, map.places.filter(p => !p.area), map.sizes);
     buildAreas(this);
-    this.solidMats = [];
     this.buildSky(); this.buildGround(); buildBuildings(this); buildStreet(this);
     this.setNight(false);
   }
 
-  index() {
-    this.bGrid = new Grid(40); this.rGrid = new Grid(40); this.aGrid = new Grid(80);
-    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-    for (const r of this.map.roads) for (let i = 1; i < r.pts.length; i++) {
+  index(map) {
+    let { x0, z0, x1, z1 } = this.bounds;
+    for (const r of map.roads) for (let i = 1; i < r.pts.length; i++) {
       const a = r.pts[i - 1], b = r.pts[i];
       this.rGrid.add({ a, b, r }, Math.min(a.x, b.x), Math.min(a.z, b.z), Math.max(a.x, b.x), Math.max(a.z, b.z));
       x0 = Math.min(x0, a.x, b.x); x1 = Math.max(x1, a.x, b.x); z0 = Math.min(z0, a.z, b.z); z1 = Math.max(z1, a.z, b.z);
     }
     this.bounds = { x0, z0, x1, z1 };
-    for (const a of this.map.areas) {
+    for (const a of map.areas) {
       const xs = a.outer.map(p => p.x), zs = a.outer.map(p => p.z);
       this.aGrid.add(a, Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
     }
-    for (const b of this.map.buildings) {
+    for (const b of map.buildings) {
       const xs = b.outer.map(p => p.x), zs = b.outer.map(p => p.z);
       this.bGrid.add(b, Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
     }
@@ -106,7 +109,7 @@ export class World {
   // night only need the colours rewritten.
   slot(name) { if (!this.slots.has(name)) this.slots.set(name, this.slots.size); return this.slots.get(name); }
   emit(bucket, material, opt = {}) {
-    if (opt.solid) this.solidMats.push(material);
+    if (opt.solid && !this.solidMats.includes(material)) this.solidMats.push(material);
     for (const t of bucket.tiles.values()) {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(t.pos, 3));
@@ -148,9 +151,11 @@ export class World {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, depthWrite: false }), layers = [];
     const lay = (bucket, order) => { for (const t of bucket.tiles.values()) layers.push({ order, t }); };
     const { x0, z0, x1, z1 } = this.bounds, m = 2500;
-    const ground = new Bucket(), t = ground.tile({ x: 0, z: 0 });
-    flatPolygon(t, [{ x: x0 - m, z: z0 - m }, { x: x1 + m, z: z0 - m }, { x: x1 + m, z: z1 + m }, { x: x0 - m, z: z1 + m }], [], 0, this.slot('ground'));
-    lay(ground, -90);
+    if (!this.region) {
+      const ground = new Bucket(), t = ground.tile({ x: 0, z: 0 });
+      flatPolygon(t, [{ x: x0 - m, z: z0 - m }, { x: x1 + m, z: z0 - m }, { x: x1 + m, z: z1 + m }, { x: x0 - m, z: z1 + m }], [], 0, this.slot('ground'));
+      lay(ground, -90);
+    }
     for (const a of this.map.areas) if (a.color) this.customColors.set('area' + a.id, a.color);
     FLAT.forEach((kind, i) => {
       const b = new Bucket();
@@ -171,7 +176,7 @@ export class World {
     lay(edge, -60); lay(walk, -59); lay(road, -58); lay(mark, -57);
     const all = new Bucket(), into = all.tile({ x: 0, z: 0 });
     for (const { t } of layers.sort((a, b) => a.order - b.order)) for (const k in into) for (const v of t[k]) into[k].push(v);
-    this.emit(all, mat, { order: -90 });
+    this.emit(all, mat, { order: this.region ? -89 : -90 });
   }
   dashes(t, r) {
     let run = 0;
@@ -187,19 +192,53 @@ export class World {
     }
   }
 
-  setNight(on) {
-    const p = on ? NIGHT : DAY, colors = [], c = new THREE.Color();
+  // Adds a part of the map to the scene: its shapes first, then the houses a few blocks at a time, nearest first.
+  // `rest` waits between two steps, so that the picture keeps moving.
+  async addRegion(map, parts, places, near, rest) {
+    const r = Object.assign(Object.create(this), { region: true, plainTown: true, map, plates: [] }), from = this.painted.length;
+    const fresh = () => { this.paint(this.painted.slice(this.fresh ?? from)); this.fresh = this.painted.length; this.shadowStale = true; };
+    this.index({ roads: [], buildings: map.buildings, areas: map.areas });
+    placeVenues(r, places, this.map.sizes); await rest();
+    const all = { far: new Bucket(600), near: new Bucket(), under: [], over: [], walls: [], signs: [], stats: {} };
+    for (const p of parts) {
+      buildAreas(r, [p]); const a = r.areas;
+      this.emit(a.near, this.nearMat, { solid: true, meshes: this.nearMeshes }); this.emit(a.far, this.solidMat, { cast: true, solid: true });
+      for (const k of ['under', 'over', 'walls', 'signs']) all[k].push(...a[k]);
+      Object.assign(all.stats, a.stats); fresh(); await rest();
+    }
+    r.areas = all; r.buildGround(); fresh(); await rest();
+    const cells = new Map(), key = p => Math.floor(p.x / 400) + ',' + Math.floor(p.z / 400);
+    for (const b of map.buildings) { const k = key(b.center); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(b); }
+    const order = [...cells.values()].sort((a, b) => dist(a[0].center, near) - dist(b[0].center, near));
+    order.forEach((buildings, i) => { order[i] = { buildings, last: i === order.length - 1 }; });
+    for (const c of order) {
+      // Landmarks without a building, area walls and signs come with the last block.
+      const w = Object.assign(Object.create(r), { tileSize: 1e9, unfinished: !c.last, map: { ...map, buildings: c.buildings }, areas: { ...all, far: new Bucket(1e9), walls: c.last ? all.walls : [], signs: c.last ? all.signs : [] } });
+      buildBuildings(w); fresh(); await rest();
+    }
+    buildStreet(r); namePlates(r, r.plates); fresh(); this.lakes = null;
+    return all.stats;
+  }
+
+  // Writes the colours of the day or the night into the given meshes.
+  paint(list) {
+    const on = this.night, p = on ? NIGHT : DAY, colors = [], c = new THREE.Color();
     for (const [name, i] of this.slots) {
       const m = name.match(/^(wall|roof)(\d+)$/), own = this.customColors?.get(name);
       if (own) { const dark = on && this.customNight.get(name); c.set(dark || own); if (on && !dark) c.multiplyScalar(0.33); }
       else c.set(m ? p[m[1] + 's'][m[2]] : p[name]);
       colors.push(c.r * 65535, c.g * 65535, c.b * 65535);
     }
-    for (const { g, slot } of this.painted) {
+    for (const { g, slot } of list) {
       const a = g.attributes.color, o = a.array;
       for (let i = 0, k = 0; i < slot.length; i++) { const s = slot[i] * 3; o[k++] = colors[s]; o[k++] = colors[s + 1]; o[k++] = colors[s + 2]; }
       a.needsUpdate = true;
     }
+  }
+
+  setNight(on) {
+    this.night = on; this.paint(this.painted);
+    const p = on ? NIGHT : DAY;
     this.sky.material.uniforms.top.value.set(p.skyTop); this.sky.material.uniforms.low.value.set(p.skyLow);
     this.scene.fog.color.set(p.skyLow);
     this.hemi.color.set(p.fill); this.hemi.groundColor.set(p.bounce); this.hemi.intensity = p.fillPower;

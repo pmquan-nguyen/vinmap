@@ -12,7 +12,14 @@ const lines = g => !g ? [] : g.type === 'LineString' ? [g.coordinates] : g.type 
 const ring = r => { const p = r.map(toWorld); const a = p[0], b = p.at(-1); if (p.length > 1 && Math.hypot(a.x - b.x, a.z - b.z) < 0.01) p.pop(); return p; };
 
 const ROAD_WIDTH = { motorway: 15, trunk: 14, primary: 13, secondary: 11, tertiary: 9, unclassified: 7, residential: 6.5, living_street: 5.5, service: 4.5, pedestrian: 5, footway: 2, path: 1.6, steps: 2, cycleway: 2.2, track: 3 };
+const NONE = { features: [] };
 const TYPICAL_HEIGHT = { house: 11, detached: 11, villa: 11, terrace: 14, residential: 14, apartments: 75, dormitory: 30, university: 20, school: 14, hospital: 26, retail: 10, commercial: 16, kiosk: 3.5, roof: 5, garage: 3, guardhouse: 3.2, hut: 3 };
+
+// A part of the map that is fetched later, such as Trâu Quỳ: its roads first, the rest once somebody comes near.
+export async function loadRegion(config, id, names) {
+  const files = await Promise.all(names.map(n => json(`data/${id}/${n}.json`)));
+  return read(config, Object.fromEntries(names.map((n, i) => [n, files[i]])));
+}
 
 export async function loadMap(onProgress = () => {}) {
   const config = await json('data/config.json');
@@ -25,8 +32,11 @@ export async function loadMap(onProgress = () => {}) {
   const [roads, buildings, areas, places, landmarks] = await Promise.all(['roads', 'buildings', 'areas', 'places', 'landmarks'].map(get));
   const sizes = await json('data/shops.json').catch(() => ({}));
   setOrigin(...config.origin);
+  return Object.assign(read(config, { roads, buildings, areas, places, landmarks }), { sizes });
+}
 
-  const map = { config, sizes, roads: [], buildings: [], areas: [], gates: [], stops: [], places: [], landmarks: [] };
+function read(config, { roads = NONE, buildings = NONE, areas = NONE, places = NONE, landmarks = NONE }) {
+  const map = { config, roads: [], buildings: [], areas: [], gates: [], stops: [], places: [], landmarks: [] };
 
   for (const { properties: p, geometry } of roads.features)
     for (const l of lines(geometry)) {

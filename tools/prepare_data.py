@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Turn the collected GeoJSON into the smaller files the app loads.
 
-Usage: python3 tools/prepare_data.py SOURCE_DIR data/
+Usage: python3 tools/prepare_data.py SOURCE_DIR data/ [MOVED.json]
+       python3 tools/prepare_data.py TRAU_QUY_SOURCE data/trau-quy/
+MOVED.json lists the ids of buildings and areas that belong to another part of the map and are left out here.
 SOURCE_DIR holds roads, buildings, areas, places and landmarks as .geojson.
 Only the fields the app uses are kept, one feature per line.
 """
@@ -13,7 +15,7 @@ KEEP = {
     'roads': 'id name highway oneway width motorcycle foot tunnel construction',
     'buildings': 'id osm_id name name_en building height min_height height_source part_of_osm_id campus zone home_type function function_label function_label_en outline status',
     'areas': 'id osm_id name name_en kind class access foot on_road campus',
-    'places': 'id name name_en category cuisine address opening_hours opening_hours_note phone location_confidence location_note data_confidence inside floor',
+    'places': 'id area name name_en category cuisine address opening_hours opening_hours_note phone location_confidence location_note data_confidence inside floor',
     'landmarks': 'id name name_en kind height building_id wall_color roof_color building_ids base_color sand_color sand_osm_id osm_id status',
 }
 
@@ -23,7 +25,8 @@ def shorten(c):
     return [round(v, 7) for v in c[:2]] if isinstance(c[0], (int, float)) else [shorten(x) for x in c]
 
 
-def main(src, out):
+def main(src, out, moved=None):
+    gone = {k: set(v) for k, v in json.loads(Path(moved).read_text('utf-8')).items() if isinstance(v, list)} if moved else {}
     for name, keep in KEEP.items():
         path = Path(src) / f'{name}.geojson'
         if not path.exists():
@@ -33,6 +36,8 @@ def main(src, out):
         for f in json.loads(path.read_text('utf-8'))['features']:
             props = {k: v for k, v in f['properties'].items() if k in keep.split() and v not in (None, '', False)}
             if props.get('construction') and name == 'roads':
+                continue
+            if gone.get(name) and gone[name] & {props.get('id'), props.get('osm_id'), props.get('part_of_osm_id')}:
                 continue
             if props.get('kind') == 'tree':
                 continue  # the map shows no trees
@@ -44,4 +49,4 @@ def main(src, out):
 
 
 if __name__ == '__main__':
-    main(*sys.argv[1:3])
+    main(*sys.argv[1:4])
