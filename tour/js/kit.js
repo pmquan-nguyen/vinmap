@@ -169,5 +169,8 @@ export class Kit {
       if (m.isMesh) { u.own ??= m.material; m.material = marks && u.guess ? guessed : u.own; }
     }
   }
-  dispose() { this.group.traverse(m => { m.geometry?.dispose(); const own = m.userData.own || m.material; if (own && !Object.values(materials).includes(own)) { if (own.map && own.map !== soft && own.map !== halo && ![...patterns.values()].includes(own.map)) own.map.dispose(); own.dispose(); } }); }
+  dispose() {
+    this.group.traverse(m => { m.geometry?.dispose(); const own = m.userData.own || m.material; if (own && !Object.values(materials).includes(own)) { if (own.map && own.map !== soft && own.map !== halo) own.map.dispose(); own.dispose(); } });
+    patterns.clear();
+  }
 }
