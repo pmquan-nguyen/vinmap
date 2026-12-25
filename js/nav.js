@@ -11,12 +11,13 @@ export class Navigator extends EventTarget {
   }
   say(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
 
-  setRoute(route) { this.route = route; this.at = 0; this.goal = 0; this.off = 0; this.arrived = false; this.start = route ? dist(this.pos, route.pts[0]) : 0; }
+  setRoute(route) { this.route = route; this.at = this.goal = this.aim = 0; this.off = 0; this.arrived = false; this.start = route ? dist(this.pos, route.pts[0]) : 0; }
   go(source) {
     this.free = this.gas = false; this.steer = 0; this.slip = { x: 0, z: 0 };
     this.source = source; this.running = true; this.arrived = false; this.speed = 0;
     if (source === 'sim') { this.at = 0; Object.assign(this.pos, this.route.point(0)); this.heading = this.route.heading(0); }
-    if (source === 'gps' && this.fix) this.applyFix(this.fix);
+    this.pace = 0;
+    if (source === 'gps' && this.fix) this.applyFix(this.fix, this.fix);
   }
   // Demo ride only: the person steers, or the ride follows the route again from where it is.
   setFree(on) {
@@ -47,36 +48,52 @@ export class Navigator extends EventTarget {
     if (!navigator.geolocation) return this.say('gpserror');
     this.watch = navigator.geolocation.watchPosition(p => this.onFix(p), e => {
       if (e.code === 1) { this.stopGps(); this.say('gpserror'); } else this.say('gpswait');
-    }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
+    }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
   }
   stopGps() {
     if (this.watch != null) navigator.geolocation.clearWatch(this.watch);
-    this.watch = null; this.fix = null;
+    this.watch = null; this.fix = null; this.trail = []; this.want = undefined; this.push = null;
     if (this.source === 'gps') this.source = 'manual';
   }
-  onFix({ coords: c }) {
-    const p = toWorld([c.longitude, c.latitude]), { x0, x1, z0, z1 } = this.world.bounds;
+  // Phones stop reporting while the page is hidden. Start afresh when it comes back.
+  refreshGps() { if (this.watch == null) return; navigator.geolocation.clearWatch(this.watch); this.watch = null; this.startGps(); }
+  onFix({ coords: c, timestamp }) {
+    const p = toWorld([c.longitude, c.latitude]), { x0, x1, z0, z1 } = this.world.bounds, now = performance.now();
     const away = Math.hypot(Math.max(x0 - p.x, 0, p.x - x1), Math.max(z0 - p.z, 0, p.z - z1));
-    const prev = this.fix;
-    this.fix = { ...p, accuracy: c.accuracy, speed: c.speed, course: c.heading, time: performance.now(), away };
+    const prev = this.fix, lag = clamp((Date.now() - timestamp) / 1000 || 0, 0, 1.5);
+    // One rough reading between good ones would only make the position jump.
+    if (prev && c.accuracy > 50 && prev.accuracy < 25 && now - prev.time < 5000) return;
+    this.fix = { ...p, accuracy: c.accuracy, speed: c.speed, course: c.heading, time: now - lag * 1000, lag, away };
     if (away > 400) { this.say('gpsfar', away); return; }
     if (this.source !== 'sim') { this.source = 'gps'; this.applyFix(this.fix, prev); }
     this.say('gpsfix', this.fix);
   }
+  // Speed and direction, from the phone when it knows them, else from the last few seconds of readings.
+  measure(f) {
+    this.trail = (this.trail || []).filter(q => f.time - q.time < 4500 && q !== f); const old = this.trail[0]; this.trail.push(f);
+    const secs = old ? (f.time - old.time) / 1000 : 0, moved = old ? dist(old, f) : 0, clear = secs > 0.8 && moved > Math.max(3, f.accuracy * 0.35);
+    const known = Number.isFinite(f.speed) && f.speed !== null && f.speed >= 0;
+    const v = known ? f.speed : clear ? Math.min(moved / secs, 25) : 0;
+    this.speed = v < 0.4 ? 0 : known ? v : lerp(this.speed, v, 0.6);
+    if (Number.isFinite(f.course) && f.course !== null && this.speed > 0.8) this.want = f.course * Math.PI / 180;
+    else if (clear) this.want = heading(old, f);
+  }
   applyFix(f, prev) {
     if (f.away > 400) return;
-    const moved = prev ? dist(prev, f) : 0, secs = prev ? (f.time - prev.time) / 1000 : 0;
-    this.speed = Number.isFinite(f.speed) && f.speed !== null ? f.speed : secs > 0 && moved > f.accuracy * 0.5 ? Math.min(moved / secs, 25) : 0;
+    if (prev !== f) this.measure(f);
+    const ahead = this.speed * f.lag;
     if (this.running && this.route) {
       const near = this.route.project(f, this.goal);
-      if (near.d < Math.max(18, Math.min(f.accuracy, 40))) { this.goal = near.at; this.off = 0; if (Math.abs(this.at - near.at) > 80) this.at = near.at; }
+      if (near.d < Math.max(18, Math.min(f.accuracy, 40))) { this.goal = near.at; this.aim = near.at + ahead; this.off = 0; if (Math.abs(this.at - near.at) > 80) this.at = near.at; }
       else { this.off++; if (this.off >= 3) { this.off = 0; Object.assign(this.pos, { x: f.x, z: f.z }); this.say('offroute'); } }
       return;
     }
-    this.target = { x: f.x, z: f.z };
-    if (Number.isFinite(f.course) && f.course !== null && this.speed > 0.8) this.want = f.course * Math.PI / 180;
-    else if (moved > 4) this.want = heading(prev, f);
+    const w = this.want ?? 0;
+    this.target = { x: f.x + Math.sin(w) * ahead, z: f.z - Math.cos(w) * ahead };
+    if (!prev || dist(this.pos, this.target) > 120) Object.assign(this.pos, this.target);
   }
+  // Readings come about once a second. In between, the position keeps moving at the last known speed, and slows down when none come.
+  get coast() { const age = this.fix ? (performance.now() - this.fix.time) / 1000 : 9; return this.speed * clamp(1 - (age - 3) / 2.5, 0, 1); }
 
   update(dt) {
     const r = this.route;
@@ -89,10 +106,13 @@ export class Navigator extends EventTarget {
         this.speed = lerp(this.speed, want, 1 - Math.exp(-dt * (this.gas && want > this.speed ? 1 : 2)));
         this.at = Math.min(r.length, this.at + this.speed * this.rate * dt);
       } else if (this.source === 'gps') {
-        // Keep rolling between fixes, about one second apart, then settle on the last one.
-        const age = this.fix ? (performance.now() - this.fix.time) / 1000 : 9;
-        const aim = this.goal + (age < 2.5 ? this.speed * age : this.speed * 2.5);
-        this.at = clamp(lerp(this.at, aim, 1 - Math.exp(-dt * 3)), 0, r.length);
+        // The aim runs ahead smoothly. The shown position closes the gap by going a little faster or slower, never in jumps,
+        // and rolls backwards only when it is clearly too far on.
+        const v = this.coast; this.aim = Math.min((this.aim ?? this.goal) + v * dt, r.length);
+        const gap = this.aim - this.at, back = gap < -25 ? -6 : 0;
+        const want = clamp(v + gap * 0.9, back, v * 1.5 + 3 + Math.max(0, gap - 15));
+        this.pace = lerp(this.pace || 0, want, 1 - Math.exp(-dt * 5)); if (Math.abs(this.pace) < 0.03) this.pace = 0;
+        this.at = clamp(this.at + this.pace * dt, 0, r.length);
       }
       if (!this.free) {
         if (!this.arrived || this.source === 'sim') { const p = r.point(this.at), k = Math.exp(-dt * 1.8); this.slip.x *= k; this.slip.z *= k; this.pos = { x: p.x + this.slip.x, z: p.z + this.slip.z }; }
@@ -100,9 +120,12 @@ export class Navigator extends EventTarget {
       }
       if (!this.arrived && r.length - this.at < Math.min(14, r.length * 0.3)) { this.arrived = true; this.speed = 0; this.say('arrived'); }
     } else if (this.source === 'gps' && this.target) {
-      const k = 1 - Math.exp(-dt * 3);
-      this.pos.x = lerp(this.pos.x, this.target.x, k); this.pos.z = lerp(this.pos.z, this.target.z, k);
-      if (this.want !== undefined) this.heading += angleDiff(this.heading, this.want) * k;
+      const v = this.coast, w = this.want ?? 0, vx = Math.sin(w) * v, vz = -Math.cos(w) * v, k = 1 - Math.exp(-dt * 5), pull = this.speed ? 1.2 : 0.35;   // standing still, small errors hardly show
+      this.target.x += vx * dt; this.target.z += vz * dt;
+      const p = this.push ??= { x: 0, z: 0 };
+      p.x = lerp(p.x, vx + (this.target.x - this.pos.x) * pull, k); p.z = lerp(p.z, vz + (this.target.z - this.pos.z) * pull, k);
+      this.pos.x += p.x * dt; this.pos.z += p.z * dt;
+      if (this.want !== undefined) this.heading += angleDiff(this.heading, this.want) * (1 - Math.exp(-dt * 4));
     }
   }
   get left() { return this.route ? this.route.length - this.at : 0; }

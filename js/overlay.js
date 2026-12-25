@@ -1,6 +1,6 @@
 // Things drawn over the map: route line, position marker, destination sign, handlebars.
 import * as THREE from 'three';
-import { dist } from './geo.js';
+import { dist, angleDiff } from './geo.js';
 
 const BLUE = 0x1667ff, RED = '#e0322b';
 
@@ -92,7 +92,20 @@ export class Marker {
     disc(1.7, mat(0x1667ff, 0.2), 0.1, 50); disc(1.05, mat(0xffffff), 0.12, 51); disc(0.86, mat(BLUE), 0.14, 52);
     const s = new THREE.Shape([[0, 0.62], [0.46, -0.45], [0, -0.2], [-0.46, -0.45]].map(p => new THREE.Vector2(...p)));
     const a = new THREE.Mesh(new THREE.ShapeGeometry(s), mat(0xffffff)); a.rotation.x = -Math.PI / 2; a.position.y = 0.16; a.renderOrder = 53;
-    this.g.add(a); scene.add(this.g);
+    // A beam and a pointer at the edge of the dot show which way the phone faces. The beam fades out.
+    const n = 20, wide = 0.55, far = 6.2, pos = [], col = [], c = new THREE.Color(BLUE);
+    for (let i = 0; i < n; i++) for (const [k, r] of [[i, 0], [i, 1], [i + 1, 1]]) { const w = (k / n * 2 - 1) * wide; pos.push(Math.sin(w) * r * far, 0, -Math.cos(w) * r * far); col.push(c.r, c.g, c.b, r ? 0 : 0.75); }
+    const fan = new THREE.BufferGeometry(); fan.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); fan.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+    const light = mat(0xffffff); light.vertexColors = true; const beam = new THREE.Mesh(fan, light); beam.position.y = 0.08; beam.renderOrder = 49;
+    const tip = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([[0, 2], [0.62, 1.22], [0, 1.4], [-0.62, 1.22]].map(p => new THREE.Vector2(...p)))), mat(BLUE)); tip.rotation.x = -Math.PI / 2; tip.position.y = 0.13; tip.renderOrder = 51;
+    this.look = new THREE.Group(); this.look.add(beam, tip); this.look.visible = false;
+    this.g.add(a, this.look); scene.add(this.g);
+  }
+  // The compass leads while standing or walking slowly. On the move, the way the person goes is steadier than a compass near an engine.
+  face(compass, nav, dt) {
+    const gps = nav.source === 'gps', want = gps && compass !== null && nav.speed < 2.5 ? compass : nav.heading;
+    this.angle = this.angle === undefined || !gps ? want : this.angle + angleDiff(this.angle, want) * (1 - Math.exp(-dt * 9));
+    this.g.rotation.y = -this.angle; this.look.visible = gps && (compass !== null || nav.want !== undefined || nav.running);
   }
 }
 

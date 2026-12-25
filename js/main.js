@@ -11,6 +11,7 @@ import { Venues, Cutaway } from './venues.js';
 import { Rider } from './rider.js';
 import { Sound } from './sound.js';
 import { Tilt } from './tilt.js';
+import { Compass } from './compass.js';
 import { readHours, openState, clockOf, weekRows, vietnamNow } from './hours.js';
 import { readPoint } from './find.js';
 import { Assistant } from './assistant.js';
@@ -44,7 +45,7 @@ async function start() {
   const config = map.config, begin = toWorld(config.start.at);
   const nav = new Navigator(world, { ...begin, heading: config.start.heading * RAD });
   const routers = {}, router = m => routers[m] ??= new Router(map.roads, map.gates, m);
-  const line = new RouteLine(scene), marker = new Marker(scene), sign = new Sign(scene), bars = handlebars(), rider = new Rider(scene), sound = new Sound(store.get('sound') !== '0'), tilt = new Tilt();
+  const line = new RouteLine(scene), marker = new Marker(scene), sign = new Sign(scene), bars = handlebars(), rider = new Rider(scene), sound = new Sound(store.get('sound') !== '0'), tilt = new Tilt(), compass = new Compass();
   bars.position.set(0, -0.44, -0.78); camera.add(bars);
 
   const s = { view: 'above', mode: 'browse', vehicle: store.get('vehicle') === 'foot' ? 'foot' : 'motorbike', dest: null, moved: false, cat: 'all', yaw: 0, pitch: 0, routes: {}, voice: store.get('voice') === '1', bend: 0, hands: 0, arrows: false };
@@ -111,7 +112,7 @@ async function start() {
       view.frame(dt, now);
       const d = view.at.d;
       camera.near = Math.max(1, d / 60); camera.far = 9000; world.follow(camera, view.at, Math.min(1000, 160 * 1.3 ** Math.ceil(Math.max(0, Math.log(d / 200) / Math.log(1.3)))));
-      marker.g.position.set(nav.pos.x, 0, nav.pos.z); marker.g.rotation.y = -nav.heading;
+      marker.g.position.set(nav.pos.x, 0, nav.pos.z); marker.face(compass.value, nav, dt);
       marker.g.scale.setScalar(Math.max(3, d * 0.021));
       line.update(now / 1000, Math.max(5, d * 0.0105), nav.running ? nav.at : 0, true);
     } else {
@@ -151,10 +152,10 @@ async function start() {
   const withGps = then => assistant.consent(nav.watch != null || store.get('gpsOk') === '1', asked => { if (asked) store.set('gpsOk', '1'); then(); });
   // Turning it off also forgets where the person was and that they agreed.
   function gpsOff() {
-    nav.stopGps(); s.located = s.pending = false; nav.speed = 0; store.set('gpsOk', '0'); nav.pos = { x: begin.x, z: begin.z }; s.moved = false; times = null; assistant.lock(false);
+    nav.stopGps(); compass.stop(); s.located = s.pending = false; nav.speed = 0; store.set('gpsOk', '0'); nav.pos = { x: begin.x, z: begin.z }; s.moved = false; times = null; assistant.lock(false);
     if (s.dest) plan(); paint(); wake();
   }
-  const toggleGps = () => nav.watch != null ? gpsOff() : withGps(() => { toast(t('gpsWait'), 20000); nav.startGps(); });
+  const toggleGps = () => nav.watch != null ? gpsOff() : withGps(() => { toast(t('gpsWait'), 20000); compass.start(); nav.startGps(); });
   const startName = () => t(nav.source === 'gps' ? 'me' : s.moved ? 'chosen' : 'campus');
 
   // ---------- text on the map ----------
@@ -376,7 +377,7 @@ async function start() {
     if (!gps && !s.pending) { const u = el('button', '', t('useMe')); u.onclick = toggleGps; from.append(u); }
     if (gps) { const u = el('button', '', t('gpsOff')); u.onclick = gpsOff; from.append(u); }
     const go = el('div', 'go'), a = el('button', 'main', t(s.pending ? 'starting' : 'start')), c = el('button', 'alt', t('sim')); a.id = 'startGps'; c.id = 'startSim';
-    a.onclick = () => withGps(() => launch('gps')); c.onclick = () => launch('sim'); a.disabled = !r || s.pending; c.disabled = !r; go.append(a, c);
+    a.onclick = () => withGps(() => { compass.start(); launch('gps'); }); c.onclick = () => launch('sim'); a.disabled = !r || s.pending; c.disabled = !r; go.append(a, c);
     const info = el('dl'), more = el('div', 'more');
     for (const [k, v] of [['address', p.address], ['floor', p.floor], ['phone', p.phone]]) if (v) { const d = el('div'); d.append(el('dt', '', t(k)), el('dd', '', v)); info.append(d); }
     card.replaceChildren(head, from, modes);
@@ -412,7 +413,7 @@ async function start() {
   function finish() { nav.stop(); tilt.stop(); s.arrows = false; rider.stop(); sound.close(); $('search').value = ''; lock(false); clear(); setView('above'); flyTo(nav.pos, 420, nav.heading, 0.85, 0); }
   let screenLock = null;
   async function lock(on) { try { if (on) screenLock = await navigator.wakeLock?.request('screen'); else { await screenLock?.release(); screenLock = null; } } catch { /* not allowed here */ } }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { wake(); if (nav.running) lock(true); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { wake(); nav.refreshGps(); if (nav.running) lock(true); } });
 
   let slowed = 0;
   nav.addEventListener('gpsfix', e => {
@@ -650,7 +651,7 @@ async function start() {
   // Coming back from a visit opens the same place again.
   const back = map.places.find(p => '#' + encodeURIComponent(p.id) === location.hash); if (back) choose(back);
   // Test access to the app's insides, on a developer's own machine only.
-  if (['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('test')) window.app = { regions, frame, nav, s, map, choose, setView, launch, finish, world, camera, router, flyTo, renderer, view, rider, sound, tilt, stunt };
+  if (['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('test')) window.app = { regions, frame, nav, s, map, choose, setView, launch, finish, world, camera, router, flyTo, renderer, view, rider, sound, tilt, compass, marker, stunt };
   else renderer.setAnimationLoop(n => frame(n));
   frame(performance.now(), true);
   $('load').remove();
