@@ -7,9 +7,11 @@ import { sides } from './shapes.js';
 // ---------- where each shop is ----------
 // The position of a place is often only approximate, so this looks for the wall that suits it best: near the point,
 // on a street, wide enough, and not taken by another shop. Shops in the mall go to the outer wall of their own floor.
+// Places whose whole building is modelled in js/areas, so no shop model is set into a wall.
+const BUILT = new Set(['ensora']);
 export function placeVenues(world, places, sizes) {
   const taken = new Map(), mall = world.map.landmarks.find(l => l.kind === 'mall')?.building;
-  const order = places.filter(p => sizes[p.id]).sort((a, b) => !!world.buildingAt(b) - !!world.buildingAt(a));
+  const order = places.filter(p => sizes[p.id] && !BUILT.has(p.id)).sort((a, b) => !!world.buildingAt(b) - !!world.buildingAt(a));
   for (const p of order) {
     const [w, d, h, photo] = sizes[p.id], inMall = mall && p.inside?.startsWith('Vincom'), level = inMall ? Math.max(1, parseInt(p.floor) || 1) : 1;
     const own = inMall ? mall : world.buildingAt(p); let best = null;

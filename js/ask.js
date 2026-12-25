@@ -142,7 +142,7 @@ export function rank(places, wish, { open, secs }) {
 }
 
 // ---------- where a shop's data comes from ----------
-export const sourceOf = p => ({ ov: 'overture', osm: 'osm', vincom: 'vincom', campus: 'vinuni', ensora: 'news', web: 'web', tq: 'registry' })[p.id.split('-')[0]] || 'other';
+export const sourceOf = p => ({ ov: 'overture', osm: 'osm', vincom: 'vincom', campus: 'vinuni', ensora: 'news', photo: 'photo', web: 'web', tq: 'registry' })[p.id.split('-')[0]] || 'other';
 // Nobody has checked the shops on site, so there is no "certain".
 export function trustOf(p) {
   const s = sourceOf(p), c = p.data_confidence;

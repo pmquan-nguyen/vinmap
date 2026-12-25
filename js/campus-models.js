@@ -6,8 +6,10 @@ import * as THREE from 'three';
 // Colours of their own. They dim at night like every landmark colour.
 export const CAMPUS_COLORS = {
   marble: '#ffffff', marbleShade: '#ece9e3', stoneWarm: '#f3ebde', iron: '#2f3136', bronze: '#c9a14a', rock: '#dcb98f', rockDark: '#c0986c',
-  basin: '#bfdcd2', jet: '#e8f7fa', hedge: '#4f8a45', petal: '#d9423a', stripe: '#a9a6a3', paving: '#ebe4d8', barrier: '#e2453b',
+  basin: '#bfdcd2', jet: '#e8f7fa', hedge: '#4f8a45', petal: '#d9423a', stripe: '#a9a6a3', paving: '#ebe4d8', barrier: '#e2453b', gateLight: '#ece9e3',
 };
+// At night the gate and the statues are lit; the cornices of the gate glow warm.
+export const CAMPUS_NIGHT = { marble: '#dcd3bd', marbleShade: '#b5ad9a', stoneWarm: '#c9ad7c', bronze: '#dba838', gateLight: '#ffe3a0' };
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
@@ -60,8 +62,8 @@ export function mainGate(put) {
   const W = 17, D = 8, H = 13, half = 4.3, spring = 5.6;
   put(slab([[-W / 2, 0], ...archway(0, half, spring, 22), [W / 2, 0], [W / 2, H], [-W / 2, H]], D), 'marble');
   // Cornices and the stepped attic on top.
-  put(block(W + 0.7, 0.35, D + 0.7, 0, H - 1.9, 0), 'marbleShade');
-  put(block(W + 1, 0.45, D + 1, 0, H - 0.4, 0), 'marble'); put(block(W + 1.9, 0.5, D + 1.9, 0, H + 0.05, 0), 'marbleShade');
+  put(block(W + 0.7, 0.35, D + 0.7, 0, H - 1.9, 0), 'gateLight');
+  put(block(W + 1, 0.45, D + 1, 0, H - 0.4, 0), 'marble'); put(block(W + 1.9, 0.5, D + 1.9, 0, H + 0.05, 0), 'gateLight');
   put(block(W - 2.6, 1.5, D - 1.6, 0, H + 0.55, 0), 'marble'); put(block(W - 1.9, 0.35, D - 0.9, 0, H + 2.05, 0), 'marbleShade'); put(block(W - 4.6, 0.6, D - 3, 0, H + 2.4, 0), 'marble');
   // Plinths, and flat pillars either side of the arch, front and back.
   for (const s of [-1, 1]) {
@@ -75,7 +77,7 @@ export function mainGate(put) {
     // Arch surround, keystone, and the gilt garland above.
     const ring = []; for (let i = 0; i <= 18; i++) { const a = Math.PI * i / 18; ring.push([Math.cos(a) * (half + 0.55), spring + Math.sin(a) * (half + 0.55)]); }
     for (let i = 18; i >= 0; i--) { const a = Math.PI * i / 18; ring.push([Math.cos(a) * half, spring + Math.sin(a) * half]); }
-    const g = slab(ring, 0.22); g.translate(0, 0, f * (D / 2 + 0.1)); put(g, 'marbleShade');
+    const g = slab(ring, 0.22); g.translate(0, 0, f * (D / 2 + 0.1)); put(g, 'gateLight');
     put(block(0.8, 1.1, 0.5, 0, spring + half - 0.15, f * (D / 2 + 0.12)), 'marble');
     for (let k = -2; k <= 1; k++) for (let i = 0; i < 5; i++) {
       const p = u => V((k + u) * 2.05, H - 2.15 - Math.sin(Math.PI * u) * 0.55, f * (D / 2 + 0.28)); put(limb(p(i / 5), p((i + 1) / 5), 0.1, 0.1, 5), 'bronze');
@@ -96,7 +98,7 @@ export function mainGate(put) {
     }
     const side = slab([[-d / 2, 0], ...hole, [d / 2, 0], [d / 2, h], [-d / 2, h]], 0.8); side.rotateY(Math.PI / 2); side.translate(cx + s * (w / 2 - 0.4), 0, 0); put(side, 'marble');
     put(block(w, 0.3, d, cx, h - 0.35, 0), 'marble');
-    put(block(w + 0.4, 0.3, d + 0.5, cx + s * 0.1, h - 1.4, 0), 'marbleShade'); put(block(w + 0.9, 0.45, d + 1.1, cx + s * 0.2, h - 0.05, 0), 'marbleShade'); put(block(w - 0.7, 0.75, d - 0.7, cx, h + 0.4, 0), 'marble'); put(block(w - 0.2, 0.25, d - 0.2, cx, h + 1.15, 0), 'marbleShade');
+    put(block(w + 0.4, 0.3, d + 0.5, cx + s * 0.1, h - 1.4, 0), 'gateLight'); put(block(w + 0.9, 0.45, d + 1.1, cx + s * 0.2, h - 0.05, 0), 'gateLight'); put(block(w - 0.7, 0.75, d - 0.7, cx, h + 0.4, 0), 'marble'); put(block(w - 0.2, 0.25, d - 0.2, cx, h + 1.15, 0), 'marbleShade');
   }
   // Wrought-iron leaves, folded back so the road stays open.
   for (const s of [-1, 1]) { leaf(placed(put, s * 4.02, 1.2, Math.PI / 2 - s * 0.12), 2.1); leaf(placed(put, s * 3.75, 3.1, s * 0.55), 1.15); }

@@ -7,6 +7,9 @@ const CAMPUS = { tower: 'w896414917', base: 'w896414915', porch: 'w896414898' };
 export default {
   id: 'part-01',
   colors: {
+    towerStone: ['#f7f5ef', '#62e0c4'], towerTrim: ['#ffffff', '#a5f4e0'], lantern: ['#f7f5ef', '#7fe3d4'], spire: ['#a8987a', '#b48fc9'], spireRib: ['#ffffff', '#d3b4e6'], porchStone: ['#f7f5ef', '#e6bd80'], porchLight: ['#dedad0', '#ffe2a0'],
+    crown: ['#bfe0e6', '#2f7bff'], crownRail: ['#e4eef2', '#8fc4ff'], hall: ['#eceae8', '#c2bdcc'], hallTrim: ['#ffffff', '#ffffff'], hallGlass: ['#5b7482', '#46566c'], hallBright: ['#8fb3bf', '#a9c9c6'], hallRed: ['#a63a3c', '#7d2f38'], uplight: ['#eceae8', '#ffa64a'], hallFoot: '#6c7177',
+    wave: ['#eeeae4', '#cfc6bd'], waveEdge: ['#ffffff', '#fff4df'], soffit: ['#c98a55', '#d98f4e'], ensGlass: ['#8fb7bd', '#ffdc9c'], ensFrame: ['#5d6a6e', '#6b5a44'], planter: ['#5f9a4c', '#4b7a40'], door: ['#b5622c', '#c9702f'], doorGlass: ['#e9cf9f', '#ffe0a0'], plaster: ['#fbf8f2', '#c9bda8'], glazed: ['#c4e0dd', '#ffe6b0'], rail: '#33373b',
     stone: ['#f7f5ef', '#7c8297'], shade: ['#dedad0', '#666b7d'], trim: ['#ffffff', '#8d93a8'], pane: ['#5f7c8d', '#ffe3a6'], dark: ['#48606f', '#ffd38a'],
     roof: '#c6cbd0', lawn: '#8db05e', bed: '#6f9a4b', path: '#dcb99b', ochre: '#cfa468', canopyGlass: ['#a8d5cf', '#5f93a0'], solar: '#2f4159', solarEdge: '#8fa3b5',
     bronze: ['#a8987a', '#b79a5e'], gold: ['#e0a520', '#ffcf5a'], pale: '#e7eaeb', cream: ['#f6ecd6', '#7f7f8a'],
@@ -36,7 +39,7 @@ export default {
     const sets = new Map();
     const tri = (kind, c, p, q, r) => {
       // Upward faces must be wound upwards, or their own shadow speckles them. Only undersides ('shade') look down.
-      const ny = (q[2] - p[2]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[2] - p[2]); if (ny < -1e-6 && c !== 'shade') [q, r] = [r, q];
+      const ny = (q[2] - p[2]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[2] - p[2]); if (ny < -1e-6 && c !== 'shade' && c !== 'porchLight' && c !== 'soffit') [q, r] = [r, q];
       const w = [p, q, r].map(([x, y, z]) => { const g = W(x, z); return [g.x, y, g.z]; });
       const k = [kind, c, Math.floor((w[0][0] + w[1][0] + w[2][0]) / 900), Math.floor((w[0][2] + w[1][2] + w[2][2]) / 900)].join('|');
       if (!sets.has(k)) sets.set(k, []);
@@ -121,13 +124,14 @@ export default {
     // ================= Tòa I: the tower =================
     // Heights of the steps are read from photographs, scaled to the published 108 m.
     const F = 'far', N = 'near';
-    const tier = (x, z, y0, y1, out) => { a.walls([[-x, -z], [x, -z], [x, z], [-x, z]].map(([u, v]) => W(u, v)), y0, y1 - 1.4, 'stone', 'house'); ledge(F, 'trim', -x, x, y1 - 1.4, y1, -z, z, out); };
+    let ST = 'stone', TR = 'trim';      // the upper tower and its turrets are lit in colour at night
+    const tier = (x, z, y0, y1, out) => { a.walls([[-x, -z], [x, -z], [x, z], [-x, z]].map(([u, v]) => W(u, v)), y0, y1 - 1.4, 'towerStone', 'house'); ledge(F, 'towerTrim', -x, x, y1 - 1.4, y1, -z, z, out); };
     const base = one(CAMPUS.base), bx = [-25, 23.9], bz = [-23.8, 24.8];
     ledge(F, 'stone', bx[0], bx[1], 21, 22.4, bz[0], bz[1], 0.05); ledge(F, 'trim', bx[0], bx[1], 22.4, 24, bz[0], bz[1], 1.9);
-    tier(18.5, 17, 24, 36, 1.1); tier(14, 12.6, 36, 46.5, 1); box(F, 'stone', -10, 10, 46.5, 50, -8.2, 8.4, 'roof');
+    tier(18.5, 17, 24, 36, 1.1); tier(14, 12.6, 36, 46.5, 1); box(F, 'towerStone', -10, 10, 46.5, 50, -8.2, 8.4, 'roof');
     // Pillars between the windows on the lower steps.
     for (const [x0, x1, z0, z1, y0, y1] of [[...bx, ...bz, 4.9, 22.4], [-18.5, 18.5, -17, 17, 24, 34.6], [-14, 14, -12.6, 12.6, 36, 45]])
-      for (const e of edges([{ x: x0, z: z0 }, { x: x1, z: z0 }, { x: x1, z: z1 }, { x: x0, z: z1 }])) { const n = bays(e.l); for (let i = 0; i <= n; i++) { const d = i * e.l / n; if (y0 > 6 || open(e, Math.min(e.l - 0.5, Math.max(0.5, d)))) rib(N, 'trim', e, d - 0.4, d + 0.4, 0.3, y0, y1); } }
+      for (const e of edges([{ x: x0, z: z0 }, { x: x1, z: z0 }, { x: x1, z: z1 }, { x: x0, z: z1 }])) { const n = bays(e.l); for (let i = 0; i <= n; i++) { const d = i * e.l / n; if (y0 > 6 || open(e, Math.min(e.l - 0.5, Math.max(0.5, d)))) rib(N, y0 > 6 ? 'towerTrim' : 'trim', e, d - 0.4, d + 0.4, 0.3, y0, y1); } }
     // The formal roof garden round the foot of the second step.
     flat(F, 'path', bx[0] - 1.2, bx[1] + 1.2, bz[0] - 1.2, bz[1] + 1.2, 24.03);
     for (const s of [-1, 1]) {
@@ -141,34 +145,36 @@ export default {
     }
     // A corner turret: a square shaft with a crown that steps in twice.
     const turret = (x, z, w, y0, y1, k = 1) => {
-      if (y1 > y0) { box(F, 'stone', x - w, x + w, y0, y1, z - w, z + w); for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const e = { p: { x: x + dx * w + dz * w, z: z + dz * w - dx * w }, dx: -dz, dz: dx, nx: dx, nz: dz, l: 2 * w }; slabOn(N, 'pane', e, w - 1, w + 1, 0.15, y0 + 0.9, y1 - 0.8); } }
-      ledge(F, 'trim', x - w, x + w, y1, y1 + 0.55 * k, z - w, z + w, 0.65);
-      box(F, 'stone', x - w * 0.8, x + w * 0.8, y1 + 0.55 * k, y1 + 1.7 * k, z - w * 0.8, z + w * 0.8); box(F, 'trim', x - w * 0.95, x + w * 0.95, y1 + 1.7 * k, y1 + 2.1 * k, z - w * 0.42, z + w * 0.42); box(F, 'trim', x - w * 0.42, x + w * 0.42, y1 + 1.7 * k, y1 + 2.1 * k, z - w * 0.95, z + w * 0.95);
-      box(F, 'stone', x - w * 0.5, x + w * 0.5, y1 + 2.1 * k, y1 + 3.6 * k, z - w * 0.5, z + w * 0.5); box(F, 'trim', x - w * 0.66, x + w * 0.66, y1 + 3.6 * k, y1 + 4.05 * k, z - w * 0.66, z + w * 0.66);
+      if (y1 > y0) { box(F, ST, x - w, x + w, y0, y1, z - w, z + w); for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const e = { p: { x: x + dx * w + dz * w, z: z + dz * w - dx * w }, dx: -dz, dz: dx, nx: dx, nz: dz, l: 2 * w }; slabOn(N, 'pane', e, w - 1, w + 1, 0.15, y0 + 0.9, y1 - 0.8); } }
+      ledge(F, TR, x - w, x + w, y1, y1 + 0.55 * k, z - w, z + w, 0.65);
+      box(F, ST, x - w * 0.8, x + w * 0.8, y1 + 0.55 * k, y1 + 1.7 * k, z - w * 0.8, z + w * 0.8); box(F, TR, x - w * 0.95, x + w * 0.95, y1 + 1.7 * k, y1 + 2.1 * k, z - w * 0.42, z + w * 0.42); box(F, TR, x - w * 0.42, x + w * 0.42, y1 + 1.7 * k, y1 + 2.1 * k, z - w * 0.95, z + w * 0.95);
+      box(F, ST, x - w * 0.5, x + w * 0.5, y1 + 2.1 * k, y1 + 3.6 * k, z - w * 0.5, z + w * 0.5); box(F, TR, x - w * 0.66, x + w * 0.66, y1 + 3.6 * k, y1 + 4.05 * k, z - w * 0.66, z + w * 0.66);
     };
+    [ST, TR] = ['towerStone', 'towerTrim'];
     for (const s of [-1, 1]) for (const q of [-1, 1]) turret(s * 16.2, q * 14.7, 2.8, 36, 39.6, 0.9);
     // The square stage with one tall arched opening on each side.
-    box(F, 'stone', -5.9, 5.9, 50, 61.6, -5.9, 5.9); ledge(F, 'trim', -5.9, 5.9, 61.2, 62, -5.9, 5.9, 0.6); ledge(F, 'trim', -5.9, 5.9, 62, 63.2, -5.9, 5.9, 1.3); ledge(F, 'trim', -6.2, 6.2, 50, 51.2, -6.2, 6.2, 0.4);
+    box(F, ST, -5.9, 5.9, 50, 61.6, -5.9, 5.9); ledge(F, TR, -5.9, 5.9, 61.2, 62, -5.9, 5.9, 0.6); ledge(F, TR, -5.9, 5.9, 62, 63.2, -5.9, 5.9, 1.3); ledge(F, TR, -6.2, 6.2, 50, 51.2, -6.2, 6.2, 0.4);
     for (const e of edges([{ x: -5.9, z: -5.9 }, { x: 5.9, z: -5.9 }, { x: 5.9, z: 5.9 }, { x: -5.9, z: 5.9 }])) {
       arch(e, 5.9, 2, 51.2, 57.4, 0.12, 'shade', F, 8); arch(e, 5.9, 1.55, 51.2, 57.4, 0.22, 'dark', F, 8);
-      for (const d of [0.9, 10.9]) rib(N, 'trim', e, d - 0.7, d + 0.7, 0.3, 51.2, 61.2); for (const d of [2.9, 8.9]) slabOn(N, 'dark', e, d - 0.35, d + 0.35, 0.15, 52.4, 57.6);
-      for (const y of [53.2, 55.3, 57.4]) slabOn(N, 'trim', e, 4.35, 7.45, 0.3, y - 0.07, y + 0.07); slabOn(N, 'trim', e, 5.83, 5.97, 0.3, 51.2, 58.9);
+      for (const d of [0.9, 10.9]) rib(N, TR, e, d - 0.7, d + 0.7, 0.3, 51.2, 61.2); for (const d of [2.9, 8.9]) slabOn(N, 'dark', e, d - 0.35, d + 0.35, 0.15, 52.4, 57.6);
+      for (const y of [53.2, 55.3, 57.4]) slabOn(N, TR, e, 4.35, 7.45, 0.3, y - 0.07, y + 0.07); slabOn(N, TR, e, 5.83, 5.97, 0.3, 51.2, 58.9);
     }
+    [ST, TR] = ['stone', 'trim'];
     // Round, stepped lantern with rings of columns, then the ribbed spire and the gilded sunburst.
-    turned(F, 'stone', 0, 0, [[4.9, 63.2], [4.9, 64.8], [3.3, 64.8], [3.3, 70.6], [4.7, 70.9], [4.7, 71.9], [2.7, 72], [2.7, 75.4], [3.7, 75.7], [3.7, 76.5], [2.4, 76.6], [2, 79], [1.6, 79.6], [2.9, 81.4], [1.3, 81.5]], 14);
-    for (let i = 0; i < 12; i++) { const t = (i + 0.5) / 12 * 2 * Math.PI; post(N, 'trim', Math.cos(t) * 4.2, Math.sin(t) * 4.2, 0.42, 64.8, 70.8, 6); post(N, 'trim', Math.cos(t) * 3.25, Math.sin(t) * 3.25, 0.28, 72, 75.6, 5); const e = { p: { x: Math.cos(t - 0.13) * 3.4, z: Math.sin(t - 0.13) * 3.4 }, dx: -Math.sin(t), dz: Math.cos(t), nx: Math.cos(t), nz: Math.sin(t) }; slabOn(N, 'dark', { ...e, p: { x: Math.cos(t + 0.26) * 3.4, z: Math.sin(t + 0.26) * 3.4 } }, -0.35, 0.35, 0.05, 65.6, 69.6); }
-    turned(F, 'bronze', 0, 0, [[1.5, 81.4], [1.25, 90], [0.85, 101.4]], 8, false);
-    for (let i = 0; i < 8; i++) { const t = i / 8 * 2 * Math.PI, c = Math.cos(t), s = Math.sin(t), g = 0.2; quad(N, 'trim', [c * 1.62 - s * g, 81.6, s * 1.62 + c * g], [c * 1.62 + s * g, 81.6, s * 1.62 - c * g], [c * 0.95 + s * g * 0.6, 101.4, s * 0.95 - c * g * 0.6], [c * 0.95 - s * g * 0.6, 101.4, s * 0.95 + c * g * 0.6]); }
-    turned(F, 'trim', 0, 0, [[0.9, 101.4], [1.75, 102.8], [1.75, 103.2]], 10);
+    turned(F, 'lantern', 0, 0, [[4.9, 63.2], [4.9, 64.8], [3.3, 64.8], [3.3, 70.6], [4.7, 70.9], [4.7, 71.9], [2.7, 72], [2.7, 75.4], [3.7, 75.7], [3.7, 76.5], [2.4, 76.6], [2, 79], [1.6, 79.6], [2.9, 81.4], [1.3, 81.5]], 14);
+    for (let i = 0; i < 12; i++) { const t = (i + 0.5) / 12 * 2 * Math.PI; post(N, 'towerTrim', Math.cos(t) * 4.2, Math.sin(t) * 4.2, 0.42, 64.8, 70.8, 6); post(N, 'towerTrim', Math.cos(t) * 3.25, Math.sin(t) * 3.25, 0.28, 72, 75.6, 5); const e = { p: { x: Math.cos(t - 0.13) * 3.4, z: Math.sin(t - 0.13) * 3.4 }, dx: -Math.sin(t), dz: Math.cos(t), nx: Math.cos(t), nz: Math.sin(t) }; slabOn(N, 'dark', { ...e, p: { x: Math.cos(t + 0.26) * 3.4, z: Math.sin(t + 0.26) * 3.4 } }, -0.35, 0.35, 0.05, 65.6, 69.6); }
+    turned(F, 'spire', 0, 0, [[1.5, 81.4], [1.25, 90], [0.85, 101.4]], 8, false);
+    for (let i = 0; i < 8; i++) { const t = i / 8 * 2 * Math.PI, c = Math.cos(t), s = Math.sin(t), g = 0.2; quad(N, 'spireRib', [c * 1.62 - s * g, 81.6, s * 1.62 + c * g], [c * 1.62 + s * g, 81.6, s * 1.62 - c * g], [c * 0.95 + s * g * 0.6, 101.4, s * 0.95 - c * g * 0.6], [c * 0.95 - s * g * 0.6, 101.4, s * 0.95 + c * g * 0.6]); }
+    turned(F, 'towerTrim', 0, 0, [[0.9, 101.4], [1.75, 102.8], [1.75, 103.2]], 10);
     turned(F, 'gold', 0, 0, [[0.7, 103.2], [1.5, 104.2], [1.75, 105.3], [1.4, 106.5], [0.4, 107.3]], 9);
     for (let i = 0; i < 12; i++) { // rays, in two tilted rings
       const t = i / 12 * 2 * Math.PI, up = i % 2 ? 0.75 : -0.35, c = Math.cos(t), s = Math.sin(t), y = 105.2, tip = [c * 3, y + up * 3.6, s * 3], g = 0.55;
       tri(F, 'gold', [c * 1.4 - s * g, y + up - 0.3, s * 1.4 + c * g], [c * 1.4 + s * g, y + up - 0.3, s * 1.4 - c * g], tip); tri(F, 'gold', [c * 1.4, y + up + 0.7, s * 1.4], [c * 1.4 - s * g, y + up - 0.3, s * 1.4 + c * g], tip);
     }
     // Main porch: a flat roof on tall columns. The campus road runs under it, between the two rows.
-    box(F, 'trim', -17.5, 16.3, 9.4, 11, 24.8, 48.4, 'roof'); flat(F, 'shade', -17.5, 16.3, 24.8, 48.4, 9.4); ledge(F, 'trim', -17.5, 16.3, 10.6, 11.2, 24.8, 48.4, 0.6); flat(F, 'roof', -16.4, 15.2, 25, 47.4, 11.24);
-    for (const x of [-15.6, -12.4, -6, 4.8, 11.2, 14.4]) { box(F, 'ochre', x - 1, x + 1, 0, 1.2, 45.6, 47.6); post(F, 'stone', x, 46.6, 0.78, 1.2, 9.4, 10); box(N, 'trim', x - 1, x + 1, 8.8, 9.4, 45.6, 47.6); }
-    for (const x of [-15.6, -6, 4.8, 14.4]) post(F, 'stone', x, 35.6, 0.78, 0, 9.4, 8);
+    box(F, 'trim', -17.5, 16.3, 9.4, 11, 24.8, 48.4, 'roof'); flat(F, 'porchLight', -17.5, 16.3, 24.8, 48.4, 9.4); ledge(F, 'porchStone', -17.5, 16.3, 10.6, 11.2, 24.8, 48.4, 0.6); flat(F, 'roof', -16.4, 15.2, 25, 47.4, 11.24);
+    for (const x of [-15.6, -12.4, -6, 4.8, 11.2, 14.4]) { box(F, 'ochre', x - 1, x + 1, 0, 1.2, 45.6, 47.6); post(F, 'porchStone', x, 46.6, 0.78, 1.2, 9.4, 10); box(N, 'porchStone', x - 1, x + 1, 8.8, 9.4, 45.6, 47.6); }
+    for (const x of [-15.6, -6, 4.8, 14.4]) post(F, 'porchStone', x, 35.6, 0.78, 0, 9.4, 8);
     for (const x of [-10.5, -5.5, -0.5, 4.5, 9.5]) { quad(N, 'pane', [x - 2, 0.2, 31.8], [x + 2, 0.2, 31.8], [x + 2, 5, 31.8], [x - 2, 5, 31.8]); }
 
     // ================= Wings C, D, E, F and the open galleries between them =================
@@ -287,9 +293,91 @@ export default {
     // Long pale slabs, staggered, on the lawns in front of wings C and E.
     for (const s of [-1, 1]) for (let i = 0; i < 16; i++) { const x = s < 0 ? -84 + i * 3 : 38.5 + i * 2.9, k = [0, 5, 2, 7][i % 4]; rect(x, x + 1.1, 27, 46 - k, 'slabLight', { over: true }); }
 
+    const label = (text, x, z, y, face, h) => { const p = W(x, z), d = { front: 211.3, back: 31.3, left: 301.3, right: 121.3 }[face]; a.sign(text, { ...p, y, turn: d, height: h }); };
+
     // ================= New buildings M, P, Q, R, S, T, U =================
-    // Position and floors are approximate, no outside view is published: only the campus colours are given to them.
-    const fresh = a.buildings(b => /^vinuni-phase2/.test(b.id || '')).map(b => b.id); if (fresh.length) a.restyle([...new Set(fresh)], { wall: 'cream', roof: 'pale' });
+    // Position and floors are approximate, so far only Q and S have been photographed; the others keep the campus colours.
+    const fresh = a.buildings(b => /^vinuni-phase2-[^QS]/.test(b.id || '')).map(b => b.id); if (fresh.length) a.restyle([...new Set(fresh)], { wall: 'cream', roof: 'pale' });
+
+    // ================= Laboratories Q and S beside the roundabout =================
+    // After the owner's photographs: white uprights, a line of light at every floor and an open frame round the roof terrace.
+    // Which letter belongs to which block follows the campus map; sizes are counted from the window bays.
+    const laboratory = (id, dressing) => {
+      const b = one(id); if (!b) return; a.replace(id);
+      const r = outline(b), xs = r.map(p => p.x), zs = r.map(p => p.z), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), foot = 4.8, floor = 4.2, roof = foot + 5 * floor, top = roof + 4.2;
+      const rect = o => [{ x: x0 + o, z: z0 + o }, { x: x1 - o, z: z0 + o }, { x: x1 - o, z: z1 - o }, { x: x0 + o, z: z1 - o }];
+      box(F, 'hallFoot', x0 + 1.6, x1 - 1.6, 0, foot, z0 + 1.6, z1 - 1.6, null); box(F, 'hallGlass', x0 + 0.5, x1 - 0.5, foot, roof, z0 + 0.5, z1 - 0.5, null); flat(F, 'shade', x0, x1, z0, z1, foot);
+      flat(F, 'slabLight', x0, x1, z0, z1, roof + 0.1); box(F, 'hall', x0 + 6.5, x1 - 6.5, roof, roof + 3.2, z0 + 6.5, z1 - 6.5, 'lab');
+      for (const e of edges(rect(0))) {
+        const side = e.nz < -0.5 ? 'north' : e.nx < -0.5 ? 'west' : '', n = Math.round(e.l / 4.4), s = e.l / n, special = dressing[side] || (() => null);
+        for (let f = 0; f <= 5; f++) for (let i = 0, from = 0; i <= n; i++) { // floor lines stop where the wall opens
+          const gap = i === n || (f > 0 && f < 5 && special(i, n)); if (gap) { if (i > from) slabOn(F, 'hallTrim', e, from * s, i * s, 0.12, foot + f * floor - 0.3, foot + f * floor + 0.3); from = i + 1; }
+        }
+        for (let i = 0; i < n; i++) {
+          const kind = special(i, n), y0 = kind ? foot + 4 * floor : foot;
+          for (const k of [0, 0.5]) { slabOn(F, 'hall', e, (i + k) * s, (i + k) * s + s * 0.27, 0, y0, roof); quad(N, 'hall', on(e, (i + k + 0.27) * s, 0, y0), on(e, (i + k + 0.27) * s, -0.5, y0), on(e, (i + k + 0.27) * s, -0.5, roof), on(e, (i + k + 0.27) * s, 0, roof)); }
+          for (let f = kind ? 4 : 0; f < 5; f++) if (f === 0 || f === 4 || (i * 3 + f) % 5 === 0) for (const k of [0, 0.5]) slabOn(N, 'uplight', e, (i + k + 0.05) * s, (i + k + 0.22) * s, 0.06, foot + f * floor + 0.3, foot + f * floor + 1.3);
+          if (kind === 'red') { slabOn(F, 'hallRed', e, i * s, (i + 1) * s, -0.1, foot, y0); for (let k = 0; k < 6; k++) slabOn(N, 'hall', e, (i + k / 6) * s, (i + k / 6) * s + 0.09, 0, foot, y0); for (let f = 1; f < 4; f++) slabOn(N, 'dark', e, i * s, (i + 1) * s, 0, foot + f * floor - 0.12, foot + f * floor + 0.12); }
+          if (kind === 'glass') { slabOn(F, 'hallBright', e, i * s, (i + 1) * s, -0.2, 0.3, y0); for (const k of [0, 0.5]) slabOn(N, 'hallTrim', e, (i + k) * s, (i + k) * s + 0.12, -0.1, 0.3, y0); for (let f = 0; f < 9; f++) slabOn(N, 'hallGlass', e, i * s, (i + 1) * s, -0.15, 1.9 + f * 2.1, 2.05 + f * 2.1); }
+        }
+        // The open frame round the roof terrace.
+        slabOn(F, 'hallTrim', e, 0, e.l, 0, top - 0.7, top); quad(F, 'hall', on(e, 0, 0, top), on(e, e.l, 0, top), on(e, e.l, -0.9, top), on(e, 0, -0.9, top)); slabOn(F, 'hall', e, 0, e.l, -0.9, top - 0.7, top); slabOn(F, 'hall', e, 0, e.l, 0, roof, roof + 1);
+        for (let i = 0; i <= n; i++) { const d = Math.min(e.l - 0.6, i * s); slabOn(F, 'hall', e, d, d + 0.6, 0, roof + 1, top - 0.7); quad(N, 'hall', on(e, d, 0, roof), on(e, d, -0.9, roof), on(e, d, -0.9, top - 0.7), on(e, d, 0, top - 0.7)); quad(N, 'hall', on(e, d + 0.6, 0, roof), on(e, d + 0.6, -0.9, roof), on(e, d + 0.6, -0.9, top - 0.7), on(e, d + 0.6, 0, top - 0.7)); }
+        if (side) { const q = on(e, e.l * (side === 'north' ? 0.3 : 0.12), 0.35, 0); label(b.name, q[0], q[2], foot + floor - 0.95, side === 'north' ? 'back' : 'left', 2); }
+      }
+    };
+    const recess = (i, n) => i >= n - 5 && i < n - 3 ? 'glass' : null;       // counted from the east, so near the west end
+    laboratory('vinuni-phase2-Q', { north: recess, west: (i, n) => { const m = Math.abs(i + 0.5 - n / 2); return m < 3.1 ? 'glass' : m < 5.1 ? 'red' : null; } });
+    laboratory('vinuni-phase2-S', { north: recess });
+    // A satellite detection at this corner that the photographs show to be open lawn.
+    { const hut = a.buildings(b => { const p = L(b.center); return Math.abs(p.x + 142) < 6 && Math.abs(p.z + 265) < 8 && !b.fronts; }).map(b => b.id); if (hut.length) a.replace(hut); }
+
+    // ================= Ensora Bistro & Café, at the corner of Đại Dương =================
+    // After the owner's photographs. Its front looks at the road (towards -x); z runs along the front from left to right.
+    if (a.building('ensora-building').length) {
+      a.replace('ensora-building');
+      const X = -159.5, back = -143, Z0 = 162, Z1 = 186, WAVE = [[-0.6, 6.4], [0, 9], [1.6, 11.6], [4, 12.9], [6.4, 12.4], [9, 10.6], [12, 9.3], [15.5, 8.9], [19, 9.3], [22, 9.7], [24.4, 9.3], [25.6, 8.4]];
+      const wave = u => { let i = 1; while (i < WAVE.length - 1 && WAVE[i][0] < u) i++; const [a0, b0] = WAVE[i - 1], [a1, b1] = WAVE[i], t = Math.min(1, Math.max(0, (u - a0) / (a1 - a0))), m = k => k <= 0 || k >= WAVE.length - 1 ? 0 : (WAVE[k + 1][1] - WAVE[k - 1][1]) / (WAVE[k + 1][0] - WAVE[k - 1][0]), h = a1 - a0; return (2 * t ** 3 - 3 * t * t + 1) * b0 + (t ** 3 - 2 * t * t + t) * h * m(i - 1) + (3 * t * t - 2 * t ** 3) * b1 + (t ** 3 - t * t) * h * m(i); };
+      // How far the front steps back at each point: straight, then rounded at the right-hand corner.
+      const R = 7, front = (u, o = 0) => { const v = u - (Z1 - Z0 - R); return X - o + (v > 0 ? (R + o) - Math.sqrt(Math.max(0, (R + o) ** 2 - v * v)) : 0); };
+      const us = Array.from({ length: 33 }, (_, i) => i * 0.75), roofs = Array.from({ length: 33 }, (_, i) => -0.6 + i * 26.2 / 32);
+      const shell = (k, c, y0, y1, o) => { for (let i = 1; i < us.length; i++) { const u = us[i - 1], v = us[i], t = f => typeof f === 'function' ? f : () => f; quad(k, c, [front(u, o), t(y0)(u), Z0 + u], [front(v, o), t(y0)(v), Z0 + v], [front(v, o), t(y1)(v), Z0 + v], [front(u, o), t(y1)(u), Z0 + u]); } };
+      shell(F, 'ensGlass', 0.5, 4, 0); shell(F, 'soffit', 4, 4.35, 0.9); shell(F, 'planter', 4.35, 5.5, 1); shell(F, 'ensGlass', 5.5, u => wave(u) - 0.3, 0); shell(F, 'plaster', 0, 0.5, 0.15);
+      for (let i = 1; i < us.length; i++) { const u = us[i - 1], v = us[i]; flat(F, 'soffit', Math.min(front(u, 0.9), X + 6), X + 8, Z0 + u, Z0 + v, 4); quad(F, 'planter', [front(u, 1), 5.5, Z0 + u], [front(v, 1), 5.5, Z0 + v], [front(v), 5.5, Z0 + v], [front(u), 5.5, Z0 + u]); }
+      for (let i = 0; i < us.length; i += 3) for (const [y0, y1] of [[0.5, 4], [5.5, wave(us[i]) - 0.3]]) { const u = us[i], x = front(u) - 0.06; quad(N, 'ensFrame', [x, y0, Z0 + u - 0.07], [x, y0, Z0 + u + 0.07], [x, y1, Z0 + u + 0.07], [x, y1, Z0 + u - 0.07]); }
+      // Side and rear walls.
+      const c1 = front(Z1 - Z0); quad(F, 'ensGlass', [c1, 0.5, Z1], [back, 0.5, Z1], [back, 9, Z1], [c1, 9, Z1]); quad(F, 'soffit', [c1, 4, Z1 + 0.1], [back, 4, Z1 + 0.1], [back, 5.4, Z1 + 0.1], [c1, 5.4, Z1 + 0.1]);
+      quad(F, 'plaster', [back, 0, Z0], [X, 0, Z0], [X, 8.8, Z0], [back, 8.8, Z0]); for (let i = 1; i < us.length; i++) quad(F, 'plaster', [back, 0, Z0 + us[i]], [back, 0, Z0 + us[i - 1]], [back, wave(us[i - 1]) - 0.3, Z0 + us[i - 1]], [back, wave(us[i]) - 0.3, Z0 + us[i]]);
+      // The roof: a wave with two pale lips and a wooden underside.
+      for (let i = 1; i < roofs.length; i++) {
+        const u = roofs[i - 1], v = roofs[i], yu = wave(u), yv = wave(v), fu = front(u, 2.2), fv = front(v, 2.2), z = Z0 + u, w = Z0 + v, b = back + 0.8;
+        quad(F, 'wave', [fu, yu + 0.7, z], [fv, yv + 0.7, w], [b, yv + 0.7, w], [b, yu + 0.7, z]); quad(F, 'soffit', [fu, yu - 0.25, z], [fv, yv - 0.25, w], [b, yv - 0.25, w], [b, yu - 0.25, z]);
+        quad(F, 'waveEdge', [fu, yu + 0.25, z], [fv, yv + 0.25, w], [fv, yv + 0.7, w], [fu, yu + 0.7, z]); quad(F, 'wave', [fu + 0.25, yu - 0.25, z], [fv + 0.25, yv - 0.25, w], [fv + 0.25, yv + 0.25, w], [fu + 0.25, yu + 0.25, z]); quad(F, 'wave', [b, yu - 0.25, z], [b, yv - 0.25, w], [b, yv + 0.7, w], [b, yu + 0.7, z]);
+      }
+      for (const u of [roofs[0], roofs.at(-1)]) quad(F, 'waveEdge', [front(u, 2.2), wave(u) - 0.25, Z0 + u], [back + 0.8, wave(u) - 0.25, Z0 + u], [back + 0.8, wave(u) + 0.7, Z0 + u], [front(u, 2.2), wave(u) + 0.7, Z0 + u]);
+      // A panel stands upright against the front; its outline is given as [along the front, height].
+      const face = (k, c, pts, o) => { for (let i = 2; i < pts.length; i++) tri(k, c, ...[pts[0], pts[i - 1], pts[i]].map(([u, y]) => [X - o, y, Z0 + u])); };
+      const round = (u, y, r, n = 20) => Array.from({ length: n }, (_, i) => [u + Math.cos(i / n * 6.2832) * r, y + Math.sin(i / n * 6.2832) * r]);
+      face(F, 'soffit', [[0.2, 5.5], [8, 5.5], [8, 11], [6.4, 12], [4, 12.5], [1.6, 11.2], [0.2, 9]], 0.12); face(F, 'waveEdge', round(4.3, 8.9, 2.75), 0.2); face(F, 'door', round(4.3, 8.9, 2.45), 0.26); face(F, 'doorGlass', round(4.3, 8.9, 1.9), 0.32); face(N, 'door', round(4.3, 8.9, 0.9), 0.38); face(N, 'doorGlass', round(4.3, 8.9, 0.65), 0.44);
+      const gate = (u, w, h) => [[u - w, 0.5], [u + w, 0.5], [u + w, h], ...Array.from({ length: 7 }, (_, i) => [u + Math.cos((i + 1) * Math.PI / 8) * w, h + Math.sin((i + 1) * Math.PI / 8) * w * 0.8]), [u - w, h]];
+      face(F, 'door', gate(12, 1.55, 2.7), 0.15); for (const s of [-1, 1]) face(N, 'doorGlass', gate(12 + s * 0.72, 0.45, 2.5), 0.22); face(N, 'door', gate(12.2, 0.9, 7.5).map(([u, y]) => [u, y < 1 ? 5.5 : y]), 0.15); face(N, 'doorGlass', gate(12.2, 0.55, 7.4).map(([u, y]) => [u, y < 1 ? 5.7 : y]), 0.22);
+      for (let i = 0; i < 3; i++) box(F, 'slabLight', X - 2.7 + i * 0.75, X, i * 0.17, (i + 1) * 0.17, Z0 + 8 + i * 0.3, Z0 + 16 - i * 0.3);
+      label('ENSORA Bistro & Café', X - 1.05, Z0 + 12.5, 4.35, 'left', 2);
+      // White garden wall with round windows, then the white glasshouse beside it.
+      box(F, 'plaster', -160.2, -159.8, 0, 5, 141, Z0); for (const z of [144.5, 149.5, 154.5, 158.8]) { const o = -(X + 160.26); face(N, 'waveEdge', round(z - Z0, 2.9, 1, 14), -o + 0.05); face(N, 'doorGlass', round(z - Z0, 2.9, 0.75, 14), -o + 0.1); }
+      { const x0 = -160.6, x1 = -152.6, z0 = 120, z1 = 139, m = (x0 + x1) / 2; box(F, 'plaster', x0, x1, 0, 0.9, z0, z1, null); box(F, 'glazed', x0 + 0.1, x1 - 0.1, 0.9, 3.9, z0 + 0.1, z1 - 0.1, null); box(F, 'plaster', x0 - 0.2, x1 + 0.2, 3.9, 4.3, z0 - 0.2, z1 + 0.2, null);
+        quad(F, 'glazed', [x0 - 0.2, 4.3, z0], [x0 - 0.2, 4.3, z1], [m, 7, z1], [m, 7, z0]); quad(F, 'glazed', [x1 + 0.2, 4.3, z0], [x1 + 0.2, 4.3, z1], [m, 7, z1], [m, 7, z0]); for (const z of [z0, z1]) tri(F, 'glazed', [x0, 4.3, z], [x1, 4.3, z], [m, 7, z]);
+        for (let z = z0; z <= z1 + 0.1; z += 1.9) { for (const s of [x0, x1]) { box(N, 'plaster', s - 0.12, s + 0.12, 0.9, 3.9, z - 0.12, z + 0.12, null); quad(N, 'plaster', [s, 4.42, z - 0.08], [s, 4.42, z + 0.08], [m, 7.08, z + 0.08], [m, 7.08, z - 0.08]); } }
+        // The gable over the middle, towards the road.
+        const g = (z0 + z1) / 2; tri(F, 'plaster', [x0 - 0.3, 4.3, g - 2.6], [x0 - 0.3, 4.3, g + 2.6], [x0 - 0.3, 6.8, g]); tri(N, 'glazed', [x0 - 0.38, 4.6, g - 1.8], [x0 - 0.38, 4.6, g + 1.8], [x0 - 0.38, 6.3, g]); for (const s of [-1, 1]) quad(F, 'plaster', [x0 - 0.3, 4.3, g + s * 2.6], [x0 - 0.3, 6.8, g], [m, 6.8, g], [x0 + 2, 4.3, g + s * 2.6]); }
+      // Paved garden, a fence with white posts, and the wooden arch at the corner.
+      a.paint([[-162, 118], [-151.5, 118], [-151.5, 141], [-143, 141], [-143, 206], [-154.5, 213], [-162, 203]].map(([u, v]) => W(u, v)), 'slabLight', { over: true });
+      const run = (x0, z0, x1, z1) => { const l = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(l / 3.6)); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * i / n; box(F, 'plaster', x - 0.24, x + 0.24, 0, 1.6, z - 0.24, z + 0.24); box(N, 'plaster', x - 0.33, x + 0.33, 1.6, 1.75, z - 0.33, z + 0.33); if (i < n) { const u = x0 + (x1 - x0) * (i + 1) / n, w = z0 + (z1 - z0) * (i + 1) / n; for (const [y0, y1, c, k] of [[0, 0.35, 'plaster', F], [0.35, 0.95, 'planter', N], [0.98, 1.05, 'rail', N], [1.3, 1.37, 'rail', N]]) quad(k, c, [x, y0, z], [u, y0, w], [u, y1, w], [x, y1, z]); } } };
+      run(-162.4, 118, -162.4, 169.5); run(-162.4, 178.5, -162.4, 194.5); run(-162.4, 199.5, -162.4, 203.5); run(-162.4, 203.5, -154.5, 214);
+      const hoop = (r, o) => Array.from({ length: 11 }, (_, i) => { const t = Math.PI * i / 10; return [o, 2.6 + Math.sin(t) * r, 197 + Math.cos(t) * r]; });
+      for (let i = 1; i < 11; i++) { const [A, B2] = [hoop(2.3, -162.9), hoop(1.8, -162.9)], C = hoop(2.3, -161.9); quad(F, 'door', A[i - 1], A[i], B2[i], B2[i - 1]); quad(F, 'door', A[i - 1], A[i], C[i], C[i - 1]); } for (const s of [-1, 1]) box(F, 'door', -162.9, -161.9, 0, 2.6, 197 + s * 2.05 - 0.25, 197 + s * 2.05 + 0.25);
+      label('ENSORA', -163, 197, 3.4, 'left', 0.75);
+    }
 
     // ================= TechnoPark Tower =================
     // Two glass slabs that open like a V: a tall one with a clear crown, and a lower one whose roof slopes.
@@ -308,12 +396,12 @@ export default {
       const A = P([[-235.1, 128.4], [-255.4, 149.1], [-255.4, 178.3], [-223.7, 178.3], [-223.5, 128.4]]);
       skin(A, () => 186.2);
       // Clear crown: a glass screen above the roof with a bright rail.
-      for (const e of edges(A)) { slabOn(F, 'lobby', e, 0, e.l, 0.1, 177.6, 189.4); slabOn(F, 'fin', e, -0.2, e.l + 0.2, 0.3, 188.8, 189.8); slabOn(F, 'fin', e, 0, e.l, 0.3, 177.2, 178); }
+      for (const e of edges(A)) { slabOn(F, 'crown', e, 0, e.l, 0.1, 177.6, 189.4); slabOn(F, 'crownRail', e, -0.2, e.l + 0.2, 0.3, 188.8, 189.8); slabOn(F, 'crownRail', e, 0, e.l, 0.3, 177.2, 178); }
       box(F, 'roof', -248, -230, 186.2, 188.6, 146, 170);
       // The lower slab. Its roof climbs from the lake side to the middle, as the mapped floor counts do (39 to 43).
       const slope = p => Math.min(177.9, 161.5 + Math.max(0, (p.x + 314.6)) * 0.72), B = P([[-314.7, 117.5], [-314.4, 140.4], [-305, 150.4], [-291.8, 151], [-273.3, 151.4], [-247.2, 124.6], [-247.3, 117.1], [-291.8, 117.4]]);
       a.walls(B.map(p => W(p.x, p.z)), 0, 161.5, 'glassLight', 'glass');
-      for (const e of edges(B)) { const q = { x: e.p.x + e.dx * e.l, z: e.p.z + e.dz * e.l }, h0 = slope(e.p), h1 = slope(q); quad(F, 'lobby', on(e, 0, 0, 161.5), on(e, e.l, 0, 161.5), on(e, e.l, 0, h1), on(e, 0, 0, h0)); quad(F, 'fin', on(e, 0, 0.3, h0 - 0.5), on(e, e.l, 0.3, h1 - 0.5), on(e, e.l, 0.3, h1 + 0.7), on(e, 0, 0.3, h0 + 0.7)); }
+      for (const e of edges(B)) { const q = { x: e.p.x + e.dx * e.l, z: e.p.z + e.dz * e.l }, h0 = slope(e.p), h1 = slope(q); quad(F, 'crown', on(e, 0, 0, 161.5), on(e, e.l, 0, 161.5), on(e, e.l, 0, h1), on(e, 0, 0, h0)); quad(F, 'crownRail', on(e, 0, 0.3, h0 - 0.5), on(e, e.l, 0.3, h1 - 0.5), on(e, e.l, 0.3, h1 + 0.7), on(e, 0, 0.3, h0 + 0.7)); }
       const roof = (...i) => { for (let k = 2; k < i.length; k++) tri(F, 'canopyGlass', ...[i[0], i[k - 1], i[k]].map(j => [B[j].x, slope(B[j]), B[j].z])); }; roof(0, 1, 2, 3, 7); roof(3, 4, 5, 6, 7);
       skin(B, slope);
       // The link between the slabs, set back, with the glazed lobbies that fold down to the ground on both sides.
@@ -337,7 +425,6 @@ export default {
     }
 
     // ---- names that the rebuilt walls would otherwise lose, and the entrances people ask for
-    const label = (text, x, z, y, face, h) => { const p = W(x, z), d = { front: 211.3, back: 31.3, left: 301.3, right: 121.3 }[face]; a.sign(text, { ...p, y, turn: d, height: h }); };
     label('Tòa I', -0.6, 49.3, 9.5, 'front', 1.5); label('Tòa B', 58.3, -50.9, 10.5, 'front', 1.3); label('Tòa B', 94.6, -93.5, 11.1, 'right', 1.4); label('Tòa J', 294.5, -171.2, 5.2, 'front', 2); label('Tòa J', 358, -170.6, 5.2, 'front', 2); label('TechnoPark', -239.5, 178.8, 9, 'front', 3.2); label('TechnoPark', -223.2, 154, 9, 'right', 3.2);
 
     for (const [k, pos] of sets) { const [kind, c] = k.split('|'), g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); a[kind](g, c); }

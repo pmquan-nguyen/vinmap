@@ -6,7 +6,7 @@ const GARAGE = 'w1149372969', LAKE = 'w777888668', PARK = 'w896414896', SCHOOL =
 export default {
   id: 'part-03',
   colors: {
-    taupe: '#cdbfb3', pier: '#fbf8f1', crown: '#f6f2ea', shopbase: '#d9d2c8',
+    taupe: '#cdbfb3', pier: ['#fbf8f1', '#8f96ab'], crown: ['#f6f2ea', '#f4f8ff'], led: ['#fbf8f1', '#fff1cf'], shopbase: '#d9d2c8',
     hull: ['#e2862e', '#8a5528'], hullDark: '#b5601c', red: ['#cf3f2e', '#7c3030'], slide: ['#f06a22', '#96502c'], turf: '#5fb052', lawn: '#a5cf72',
     garage: '#e0ddd5', paving: '#d3cbbf', pavingDark: '#a99f93', rail: '#46505a', wood: '#b98a5a', bronze: '#a5894f', jade: '#5f9a83', fence: '#3e7a5c',
     glass: ['#a9dbe6', '#7fc4d8'], rib: '#ffffff', brick: '#b0634a', brickRoof: '#8f979d', pitchGreen: '#58ad55', deck: '#efe2c9', parasol: '#f4f1e8', lamp: ['#fff3cf', '#ffe2a0'],
@@ -66,6 +66,8 @@ export default {
     for (const id of S2) for (const b of a.building(id)) {
       const y0 = 5.2, h = b.height - y0;
       corners(b.outer, 3.4, 0.3, (c, turn) => a.far(box(3.4, h + 3, 3.4), 'pier', { ...c, y: y0, turn }));
+      // Lines of light above the shops and at the third floor.
+      for (const s of sides(b.outer)) if (s.l > 4) for (const y of [5.5, 12]) a.far(box(s.l, 0.28, 0.5, 'ewsn'), 'led', { x: s.m.x + s.n.x * 0.35, z: s.m.z + s.n.z * 0.35, y, turn: Math.atan2(s.d.z, s.d.x) * deg });
       for (const s of sides(b.outer)) if (s.l > 24) for (const u of fins(s, 9, 9.4))
         a.far(box(1.1, h + 1.8, 0.7, 'ewn'), 'pier', { x: s.p.x + s.d.x * u + s.n.x * 0.15, z: s.p.z + s.d.z * u + s.n.z * 0.15, y: y0, turn: s.face });
     }

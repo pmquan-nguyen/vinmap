@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { Bucket, vert, quad, flatPolygon, walls, sides, grow, box } from './shapes.js';
 import { decorate } from './landmarks.js';
-import { CAMPUS_COLORS } from './campus-models.js';
+import { CAMPUS_COLORS, CAMPUS_NIGHT } from './campus-models.js';
 import { toWorld, dist, inRing, ringArea, clamp, closestOnSegment } from './geo.js';
 import { DAY } from './world.js';
 import { drawWalls } from './areas.js';
@@ -49,6 +49,13 @@ const LOOKS = {
   }, lit(g) { fill(g, '#ffdf9a', 18, 36, 102, 88, 128, 36, 60, 88, 194, 36, 44, 88); } },
 };
 
+// At night the very bright colours are lamps and lit walls: they keep their brightness in the dark.
+function lamps(world, m) {
+  world.lampGlow ??= { value: 0 };
+  m.onBeforeCompile = s => { s.uniforms.lampGlow = world.lampGlow; s.fragmentShader = 'uniform float lampGlow;\n' + s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * lampGlow * smoothstep(0.62, 0.9, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)));\n#include <opaque_fragment>'); };
+  m.customProgramCacheKey = () => 'lamps'; return m;
+}
+
 export function buildBuildings(world) {
   const { map } = world, slot = n => world.slot(n), B = {};
   // Later parts of the map share the materials of the first.
@@ -57,7 +64,7 @@ export function buildBuildings(world) {
     const L = LOOKS[k]; B[k] = new Bucket(world.tileSize);
     mats[k] ??= new THREE.MeshLambertMaterial({ vertexColors: true, map: texture(L.w, 128, g => L.paint(g)), emissiveMap: texture(L.w, 128, g => { fill(g, '#000', 0, 0, L.w, 128); L.lit(g); }), emissive: 0x000000 });
   }
-  if (!world.wallLooks) { world.wallLooks = mats; world.wallMats = Object.values(mats); world.solidMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); }
+  if (!world.wallLooks) { world.wallLooks = mats; world.wallMats = Object.values(mats); world.solidMat = lamps(world, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); }
   const solid = world.areas.far, plates = world.plates || [];
   const custom = (id, lm) => { world.customColors.set('lm' + id + 'w', lm.wall_color || '#f6e9d2'); world.customColors.set('lm' + id + 'r', lm.roof_color || '#b5593c'); };
 
@@ -199,6 +206,7 @@ export function buildBuildings(world) {
     if (own?.model && own.building === b) decorate(solid.tile(b.center), b, own, { wall: slot('lm' + b.id + 'w'), top: slot('lm' + b.id + 'r'), slot });
   });
   for (const [name, colour] of Object.entries(CAMPUS_COLORS)) world.customColors.set(name, colour);
+  for (const [name, colour] of Object.entries(CAMPUS_NIGHT)) world.customNight.set(name, colour);
   if (!world.unfinished) for (const m of map.landmarks) if (m.model && !m.building) {
     custom(m.id, m);
     const at = m.model[0].at ? toWorld(m.model[0].at) : m.model[0].open ? clear(m, m.model[0].open) : m;
@@ -214,7 +222,7 @@ export function buildBuildings(world) {
   for (const k in B) world.emit(B[k], mats[k], { cast: true, solid: true });
   world.emit(solid, world.solidMat, { cast: true, solid: true });
   if (world.plates) return;
-  world.nearMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  world.nearMat = lamps(world, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   world.emit(world.areas.near, world.nearMat, { solid: true, meshes: world.nearMeshes });
   namePlates(world, plates);
   towerSigns(world);

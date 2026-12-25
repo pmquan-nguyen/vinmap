@@ -70,6 +70,8 @@ const NOTES = [
   [/From a 2022 guide, so check it still runs\./, 'Theo cẩm nang năm 2022, hãy kiểm tra còn hoạt động không.'],
   [/Source point was (\d+) m from tower (\S+), which its address names, so it was moved to the edge of \S+\. Shop door unknown\./, 'Điểm gốc cách tòa $2 trong địa chỉ $1 m nên đã được dời về mép tòa. Chưa rõ cửa quán.'],
   [/Point mapped by OpenStreetMap volunteers; shop door not confirmed\./, 'Điểm do cộng đồng OpenStreetMap đánh dấu, chưa xác nhận cửa quán.'],
+  [/Placed from photos of the street corner\. Could be off by about 20 m\./, 'Đặt theo ảnh chụp góc đường, có thể lệch khoảng 20 m.'],
+  [/Sign read from a photo of tower (\S+), December 2026\. Position along the wall is estimated\./, 'Tên đọc từ biển hiệu trong ảnh chụp tòa $1, 12/2026. Vị trí dọc bức tường là ước tính.'],
   [/Placed by hand from its published description; could be off by 100 m or more\. Needs a check on site\./, 'Đặt thủ công theo mô tả, có thể lệch từ 100 m trở lên. Cần kiểm tra tại chỗ.'],
 ];
 export const noteOf = s => lang === 'en' ? s : NOTES.reduce((a, [from, to]) => a.replace(from, to), s);

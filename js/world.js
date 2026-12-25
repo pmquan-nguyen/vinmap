@@ -239,7 +239,7 @@ export class World {
   }
 
   setNight(on) {
-    this.night = on; this.paint(this.painted);
+    this.night = on; this.paint(this.painted); if (this.lampGlow) this.lampGlow.value = on ? 0.72 : 0;
     const p = on ? NIGHT : DAY;
     this.sky.material.uniforms.top.value.set(p.skyTop); this.sky.material.uniforms.low.value.set(p.skyLow);
     this.scene.fog.color.set(p.skyLow);
