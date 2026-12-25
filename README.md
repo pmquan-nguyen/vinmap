@@ -22,7 +22,7 @@ Then open http://localhost:8000. Browsers give a page the GPS position only on `
 
 ## Publish it
 
-`npm ci && npm run build` writes the public site to `dist/`: only the files the pages load, with the code bundled and minified and no source maps. The host (Cloudflare Pages) runs `npm run build` on every push to `main` and serves `dist`.
+`npm ci && npm run build` writes the public site to `dist/`: only the files the pages load, with the code bundled and minified and no source maps. Cloudflare Workers does this on every push to `main`, as `wrangler.jsonc` says, and serves only `dist`. `npx wrangler dev` runs the same thing locally with the headers.
 
 - `tools/build.mjs` lists what goes public. A new top-level folder that the site loads has to be added there. It stops on photos, archives, keys and local paths.
 - `tools/_headers` holds the security headers. A new outside host, such as another font or map service, has to be allowed in its `Content-Security-Policy`.
