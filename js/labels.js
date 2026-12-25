@@ -11,7 +11,7 @@ const P = {
 export const icon = (kind, shop) => shop ? `<span class="ic pic"><img alt="" src="img/food/${shop}.webp"></span>` : `<span class="ic"><svg viewBox="0 0 24 24"><path d="${P[kind] || (['fast_food', 'canteen'].includes(kind) ? P.restaurant : P.other)}"/></svg></span>`;
 
 const short = (s, n) => s.length > n ? s.slice(0, n - 2).trimEnd() + '…' : s;
-const PIN = 36, EVERY = 260, FADE = 220;
+const PIN = 36, EVERY = 260, FADE = 220, CLOSE = 140;
 
 export class Labels {
   constructor(root, onPick, world) { this.root = root; this.onPick = onPick; this.world = world; this.items = []; this.v = new THREE.Vector3(); this.next = 0; }
@@ -43,8 +43,8 @@ export class Labels {
   }
   update(camera, w, h, above, skip, clear, now, zoom) {
     // Another view, destination or category asks for a new choice at once.
-    const mode = above + '|' + (skip?.id ?? '') + '|' + (this.only || '') + '|' + w;
-    if (mode !== this.mode || now < this.last) { this.mode = mode; this.next = 0; }
+    const mode = above + '|' + (skip?.id ?? '') + '|' + this.all + '|' + w;
+    if (mode !== this.mode || this.only !== this.was || now < this.last) { this.mode = mode; this.was = this.only; this.next = 0; }
     Object.assign(this, { camera, w, h, above, zoom, last: now });
     if (now >= this.next) { this.next = now + EVERY; this.choose(skip, clear, now); }
     for (const it of this.items) {
@@ -72,7 +72,7 @@ export class Labels {
     const free = b => !boxes.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
     const near = (it, room) => {
       const d = Math.hypot(cam.x - it.x, cam.z - it.z, cam.y);
-      return this.above ? d < it.far * room && d > (it.from || 0) / room : it.near && d < it.near * room && d > 4;
+      return this.above ? d < (it.type === 'place' && this.only ? 6000 : it.far) * room && d > (it.from || 0) / room : it.near && d < it.near * room && d > 4;
     };
     // At the street the places come in the order you reach them, and the next two carry a large name plate.
     let order = this.items, plates = 2;
@@ -82,10 +82,11 @@ export class Labels {
       if (!!it.plate !== on) { it.plate = on; it.el.classList.toggle('plate', on); it.w = it.el.offsetWidth; it.h = it.el.offsetHeight; this.project(it, 0); }
     };
     const behind = it => it.type === 'place' && this.world.hidden(it.x, it.y, it.z, cam);
-    const wanted = it => it.data !== skip && !(this.only && it.type === 'place' && it.data.category !== this.only);
+    // The map stays free of food pins until a search asks for some (`only`), the view is close to the shops, or a trip runs (`all`).
+    const wanted = it => it.data !== skip && (it.type !== 'place' || this.all || (this.only ? this.only.has(it.data) : this.zoom < CLOSE * (it.on ? 1.15 : 1)));
     // Places come first here: nothing else may push one off the map.
     const standing = order.filter(it => it.on), pins = standing.filter(it => it.type === 'place');
-    for (const it of [...pins, ...standing.filter(it => it.type !== 'place')]) {
+    const keep = list => { for (const it of list) {
       let ok = wanted(it) && near(it, 1.2) && this.project(it, 0.1), mini = it.type === 'place' && it.mini;
       // A place loses its name before it leaves, and gets it back once there is clear space.
       if (ok) plate(it);
@@ -94,7 +95,8 @@ export class Labels {
       const back = ok && behind(it);
       if (back && !this.above) ok = false;
       if (ok) { this.shape(it, !!mini, back); boxes.push(box(it, 0, mini)); shown++; } else this.show(it, false, now);
-    }
+    } };
+    keep(pins);
     // Names come back only where they push nothing else away.
     const grow = () => {
       for (const it of pins) {
@@ -104,7 +106,6 @@ export class Labels {
         boxes.push(ok ? box(it, 0) : mine); if (ok) this.shape(it, false, it.behind);
       }
     };
-    grow();
     // First what can be seen, then, close up, the places behind a building.
     const later = [];
     const add = (it, back) => {
@@ -116,10 +117,15 @@ export class Labels {
       if (!full && !(pin && fits(box(it, 9, true)))) return;
       this.shape(it, !full, back); boxes.push(box(it, 0, !full)); shown++; this.show(it, true, now);
     };
-    for (const it of order) {
+    // What a search found goes on the map before any other name, and shows through the towers in front of it.
+    const found = this.above && this.only && !this.all;
+    const fresh = list => { for (const it of list) {
       if (it.on || it.until > now || !wanted(it) || !near(it, 1) || !this.project(it, 0)) continue;
-      if (!behind(it)) add(it, false); else if (this.above && this.zoom < 420) later.push(it);
-    }
+      const back = behind(it); if (!back || found && it.type === 'place') add(it, back); else if (this.above && this.zoom < 420) later.push(it);
+    } };
+    if (found) fresh(order.filter(it => it.type === 'place'));
+    keep(standing.filter(it => it.type !== 'place')); grow();
+    fresh(found ? order.filter(it => it.type !== 'place') : order);
     for (const it of later) add(it, true);
   }
 }

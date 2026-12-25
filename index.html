@@ -15,13 +15,12 @@
 <div id="stage"><canvas id="map" aria-label="3D map"></canvas><div id="labels"></div></div>
 
 <header id="top">
-  <div id="searchbox"><button id="back" hidden><svg viewBox="0 0 24 24"><path d="M20 12H5M11 6l-6 6 6 6"/></svg></button><svg id="glass" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg><input id="search" type="search" autocomplete="off" enterkeyhint="search"><button id="lang"></button></div>
-  <div id="chips"></div>
+  <div id="searchbox"><button id="back" hidden><svg viewBox="0 0 24 24"><path d="M20 12H5M11 6l-6 6 6 6"/></svg></button><svg id="glass" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg><input id="search" type="search" autocomplete="off" enterkeyhint="search"><button id="wipe" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button id="lang"></button></div>
 </header>
 
-<section id="panel" data-size="low">
+<section id="panel" data-size="low" hidden>
   <button id="grip"></button>
-  <div id="list"><h1 id="nearby"></h1><div id="rows"></div></div>
+  <div id="list"><h1 id="nearby"></h1><p id="basis"></p><div id="areas" role="group"></div><div id="rows"></div><div id="answer" aria-live="polite" hidden></div></div>
   <div id="card" hidden></div>
 </section>
 
@@ -37,7 +36,6 @@
   <button id="centre" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.8" class="dot"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
   <button id="gps" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.8" class="dot"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
 </div>
-<button id="helper"><svg viewBox="0 0 24 24"><path d="M4 5h16v11h-8l-5 4v-4H4zM8.5 10.5h7"/></svg><span></span></button>
 <button id="resume" hidden><svg viewBox="0 0 24 24"><path d="M12 3l7 17-7-4-7 4z"/></svg><span></span></button>
 
 <section id="play" hidden>
