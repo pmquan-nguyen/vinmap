@@ -35,13 +35,6 @@
         "height": 9.5,
         "depth": 5,
         "count": 8
-      },
-      {
-        "part": "avenue",
-        "from": 62,
-        "to": 128,
-        "gap": 22,
-        "count": 6
       }
     ],
     "vinuni-auditorium": [
@@ -76,15 +69,9 @@
     ],
     "vinuni-fountain": [
       {
-        "part": "statue",
-        "scale": 1.9
-      },
-      {
-        "part": "colonnade",
-        "width": 56,
-        "arc": 1.3,
-        "height": 6,
-        "count": 9
+        "part": "fountainSquare",
+        "side": 0.4,
+        "ahead": 10.4
       }
     ],
     "earth-sculpture": [
@@ -186,12 +173,8 @@
     ],
     "vinuni-front-gate": [
       {
-        "part": "arch",
-        "width": 13,
-        "height": 15,
-        "depth": 5,
-        "open": 7,
-        "wing": 6
+        "part": "mainGate",
+        "height": 15.9
       }
     ],
     "vinuni-amphitheatre": [
@@ -202,6 +185,23 @@
         "height": 0.5,
         "count": 3,
         "arc": 2.6
+      }
+    ],
+    "vinuni-north-gate": [
+      {
+        "part": "serviceGate",
+        "width": 9,
+        "ahead": -3.2,
+        "turn": 180
+      }
+    ],
+    "vinuni-dorm-gate": [
+      {
+        "part": "serviceGate",
+        "width": 8,
+        "ahead": -1.2,
+        "turn": 180,
+        "barrier": false
       }
     ]
   },

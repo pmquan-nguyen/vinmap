@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Bucket, vert, quad, flatPolygon, walls, sides, grow, box } from './shapes.js';
 import { decorate } from './landmarks.js';
+import { CAMPUS_COLORS } from './campus-models.js';
 import { dist, inRing, ringArea, clamp, closestOnSegment } from './geo.js';
 import { DAY } from './world.js';
 
@@ -187,6 +188,7 @@ export function buildBuildings(world) {
     else villa(b, i, zone);
     if (own?.model && own.building === b) decorate(solid.tile(b.center), b, own, { wall: slot('lm' + b.id + 'w'), top: slot('lm' + b.id + 'r'), slot });
   });
+  for (const [name, colour] of Object.entries(CAMPUS_COLORS)) world.customColors.set(name, colour);
   for (const m of map.landmarks) if (m.model && !m.building) {
     custom(m.id, m);
     const at = m.model[0].open ? clear(m, m.model[0].open) : m;
