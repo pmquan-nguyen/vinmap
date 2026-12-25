@@ -52,7 +52,7 @@ async function start() {
   // ---------- views ----------
   const view = new MapView(camera, $('stage'), world.bounds);
   view.addEventListener('change', e => wake((e.detail || 0) + 800));
-  view.addEventListener('touch', () => { $('search').blur(); if (s.mode === 'browse' && size() === 'tall') resize('low'); if (s.legend) { s.legend = false; paintLegend(); } wake(); });
+  view.addEventListener('touch', () => { s.held = true; $('search').blur(); if (s.mode === 'browse' && size() === 'tall') resize('low'); if (s.legend) { s.legend = false; paintLegend(); } wake(); });
   view.addEventListener('tap', () => { if (s.mode === 'browse' && size() === 'mid') resize('low'); });
   view.addEventListener('pick', e => { if (s.mode !== 'nav') choose(e.detail.pick); });
   view.addEventListener('look', ({ detail: { dx, dy } }) => { if (rider.busy) return; s.yaw = clamp(s.yaw - dx * 0.004, -2.6, 2.6); s.pitch = clamp(s.pitch + dy * 0.003, -0.6, 0.9); wake(); });
@@ -90,8 +90,22 @@ async function start() {
     paint(); wake();
   }
 
+  // The view from above during a trip: close, turned the way you go, with the position in the lower part and the road ahead over it.
+  function follow(on, at) { s.follow = on; s.held = false; if (on) s.lock = { d: s.vehicle === 'foot' ? 130 : 190, tilt: 0.55 }; if (at) followFrame(1e3); paintTools(); wake(); }
+  function followFrame(dt) {
+    const v = view.at, aim = d => ({ x: nav.pos.x + Math.sin(nav.heading) * d * 0.16, z: nav.pos.z - Math.cos(nav.heading) * d * 0.16 });
+    if (view.touching || view.glide || view.flight) return;
+    if (s.held) {
+      // After a gesture: a new zoom is kept, but a map that was dragged away stays where it was put.
+      s.held = false; if (view.dragged || dist(v, aim(v.d)) > v.d * 0.25 || Math.abs(angleDiff(v.b, nav.heading)) > 0.5) return follow(false);
+      s.lock = { d: v.d, tilt: v.tilt };
+    }
+    const k = 1 - Math.exp(-dt * 4), to = aim(s.lock.d);
+    v.x = lerp(v.x, to.x, k); v.z = lerp(v.z, to.z, k); v.d = lerp(v.d, s.lock.d, k); v.tilt = lerp(v.tilt, s.lock.tilt, k); v.b = angleDiff(0, v.b + angleDiff(v.b, nav.heading) * (1 - Math.exp(-dt * 2.5)));
+  }
   function cameraFrame(dt, now) {
     if (s.view === 'above') {
+      if (s.mode === 'nav' && s.follow) followFrame(dt);
       view.frame(dt, now);
       const d = view.at.d;
       camera.near = Math.max(1, d / 60); camera.far = 9000; world.follow(camera, view.at, Math.min(1000, 160 * 1.3 ** Math.ceil(Math.max(0, Math.log(d / 200) / Math.log(1.3)))));
@@ -99,12 +113,17 @@ async function start() {
       marker.g.scale.setScalar(Math.max(3, d * 0.021));
       line.update(now / 1000, Math.max(5, d * 0.0105), nav.running ? nav.at : 0, true);
     } else {
-      const drive = s.view === 'drive', eye = drive ? 2.1 : 1.75;
+      const drive = s.view === 'drive', r = nav.route;
+      // High enough to see where the blue line goes, and higher still when a turn is near.
+      const gap = nav.running && r && !nav.arrived ? r.next(nav.at).at - nav.at : 1e3;
+      s.rise = lerp(s.rise ?? 0, clamp((85 - gap) / 45, 0, 1), 1 - Math.exp(-dt * 1.6));
+      const eye = drive ? 3.5 + 1.7 * s.rise : 2.4 + 0.8 * s.rise; let back = drive ? 3 + 1.5 * s.rise : 1;
+      while (back > 0.6 && world.buildingAt({ x: nav.pos.x - Math.sin(nav.heading) * back, z: nav.pos.z + Math.cos(nav.heading) * back })) back -= 0.6;
       if (nav.running && !view.touching) { const k = Math.exp(-dt * 1.2); s.yaw *= k; s.pitch *= k; }
       let h = nav.heading + s.yaw;
       if (nav.arrived && s.dest && dist(nav.pos, s.dest) > 1) { s.turn = angleDiff(0, (s.turn ?? 0) + angleDiff(nav.heading + (s.turn ?? 0), heading(camera.position, s.dest)) * (1 - Math.exp(-dt * 2))); h += s.turn; } else s.turn = 0;
-      const lean = drive ? 0.11 : 0.06;
-      camera.position.set(nav.pos.x - Math.sin(nav.heading) * (drive ? 0.6 : 0), eye, nav.pos.z + Math.cos(nav.heading) * (drive ? 0.6 : 0));
+      const lean = drive ? 0.17 + 0.07 * s.rise : 0.1 + 0.05 * s.rise;
+      camera.position.set(nav.pos.x - Math.sin(nav.heading) * back, eye, nav.pos.z + Math.cos(nav.heading) * back);
       if (drive) {
         rider.update(dt, nav.pos, nav.heading, nav.speed, s.bend);
         // Through the rider's eyes the whole bike comes up, or swings round.
@@ -117,7 +136,7 @@ async function start() {
       }
       camera.near = 0.1; camera.far = 1150;
       world.follow(camera, { x: nav.pos.x + Math.sin(h) * 90, z: nav.pos.z - Math.cos(h) * 90 }, 170);
-      line.update(now / 1000, drive ? 1.8 : 1.1, nav.running ? nav.at - 1 : 0, false);
+      line.update(now / 1000, drive ? 1.8 : 1.1, nav.running ? nav.at - back - 1 : 0, false);
     }
     camera.aspect = W / H;
     // Slide to the middle of the free part of the screen, but never under a finger.
@@ -443,7 +462,7 @@ async function start() {
   function toast(text, ms = 3500) { $('toast').textContent = text; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, ms); }
   function paintTools() {
     const on = s.mode === 'nav', above = s.view === 'above';
-    $('whole').hidden = !on || above; $('resume').hidden = !on || !above; $('voice').hidden = !on || !window.speechSynthesis;
+    $('whole').hidden = !on || above; $('centre').hidden = !on || !above || s.follow; $('resume').hidden = !on || !above; $('voice').hidden = !on || !window.speechSynthesis;
     const play = playing() && !nav.arrived; $('play').hidden = !play; body.classList.toggle('play', play); $('sound').hidden = !play; $('sound').setAttribute('aria-pressed', sound.on);
     $('tilt').setAttribute('aria-pressed', nav.free); $('tilt').lastElementChild.textContent = t(s.arrows ? 'wheel' : 'tilt'); $('wheel').hidden = !s.arrows; $('wheelie').disabled = $('backflip').disabled = $('drift').disabled = rider.busy; $('eye').lastElementChild.textContent = t(rider.first ? 'eye1' : 'eye3');
     $('gps').hidden = on; $('gps').setAttribute('aria-pressed', nav.watch != null); $('voice').setAttribute('aria-pressed', s.voice);
@@ -451,7 +470,7 @@ async function start() {
   function paint() {
     body.dataset.mode = s.mode; document.documentElement.lang = lang; document.title = t('title');
     $('search').placeholder = t('search'); $('search').setAttribute('aria-label', t('search')); $('lang').textContent = lang === 'vi' ? 'EN' : 'VI'; $('lang').setAttribute('aria-label', t('lang')); $('nearby').textContent = t('nearby');
-    for (const [id, k] of [['back', 'back'], ['grip', 'more'], ['compass', 'compass'], ['colours', 'colours'], ['whole', 'whole'], ['sound', 'sound'], ['eye', 'eyeTip'], ['goLeft', 'goLeft'], ['goRight', 'goRight']]) { $(id).setAttribute('aria-label', t(k)); $(id).title = t(k); }
+    for (const [id, k] of [['back', 'back'], ['grip', 'more'], ['compass', 'compass'], ['colours', 'colours'], ['whole', 'whole'], ['centre', 'centre'], ['sound', 'sound'], ['eye', 'eyeTip'], ['goLeft', 'goLeft'], ['goRight', 'goRight']]) { $(id).setAttribute('aria-label', t(k)); $(id).title = t(k); }
     $('gps').setAttribute('aria-label', t(nav.watch != null ? 'gpsStop' : 'gps')); $('gps').title = t('gps'); $('voice').setAttribute('aria-label', t('voice')); $('resume').lastElementChild.textContent = t('resume');
     for (const id of ['wheelie', 'backflip', 'drift', 'gas']) $(id).lastElementChild.textContent = t(id);
     $('speed').lastElementChild.textContent = t('kmh'); $('rate').setAttribute('aria-label', t('speed')); $('credit').textContent = config.credit;
@@ -507,7 +526,8 @@ async function start() {
   $('back').onclick = leave;
   $('lang').onclick = () => { setLang(lang === 'vi' ? 'en' : 'vi'); labels.refresh(); sign.key = null; paint(); };
   $('gps').onclick = () => { if (nav.watch != null) { nav.stopGps(); s.located = false; paintTools(); } else { toast(t('gpsWait'), 20000); nav.startGps(); } };
-  $('whole').onclick = () => { setView('above'); overview(); };
+  $('whole').onclick = () => { setView('above'); follow(true, true); };
+  $('centre').onclick = () => follow(true);
   $('resume').onclick = () => setView(street());
   $('compass').onclick = () => view.fly({ ...view.at, b: 0 }, calm.matches ? 0 : 350);
   $('colours').onclick = () => { s.legend = !s.legend; paintLegend(); };
@@ -534,7 +554,7 @@ async function start() {
     cutaway.update(camera, at, above && at.d < 130);
     if (moving !== (!still && quality > 1.5)) { moving = !moving; renderer.setPixelRatio(pixels()); if (moving) wake(500); }
     // Coming close from behind: once the fingers let go, turn to the front of the nearest shop. Only once for each shop.
-    if (!above || at.d > 75) { faced = null; return; }
+    if (!above || at.d > 75 || s.mode === 'nav') { faced = null; return; }
     if (busy || view.flight || view.glide || now - movedAt < 260) return;
     const aim = view.ground(W / 2, H * 0.42) || at, turn = v => Math.abs(angleDiff(at.b, Math.atan2(-v.nx, v.nz)));
     const close = venues.list.map(p => ({ p, d: Math.hypot(p.venue.x + p.venue.nx * 3 - aim.x, p.venue.z + p.venue.nz * 3 - aim.z) })).filter(q => q.d < 40).sort((a, b) => a.d - b.d);
@@ -567,7 +587,7 @@ async function start() {
     const p = view.at, near = s.view === 'above' && s.mode === 'browse' && p.d < 1200 && p.x > span[0] - 80 && p.x < span[1] + 80 && p.z > span[2] - 80 && p.z < span[3] + 80;
     if (!near) s.legend = false;
     $('colours').hidden = !near; $('colours').setAttribute('aria-expanded', !!s.legend); $('legend').hidden = !s.legend;
-    $('compass').hidden = s.view !== 'above' || s.mode === 'preview' && H < 640 || Math.abs(p.b) < 0.03; $('compass').firstElementChild.style.rotate = -p.b + 'rad';
+    $('compass').hidden = s.view !== 'above' || s.mode === 'nav' && s.follow || s.mode === 'preview' && H < 640 || Math.abs(p.b) < 0.03; $('compass').firstElementChild.style.rotate = -p.b + 'rad';
   }
   const home = toWorld(config.home.at);
   paint(); setView('above'); flyTo(home, config.home.distance * (W < H ? 1.35 : 1), config.home.bearing * RAD, 0.95, 0); wake(3000);
