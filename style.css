@@ -139,3 +139,7 @@ body.play #tools { bottom: calc(var(--dock, 0px) + 130px) }
 #caption { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 26px 18px calc(16px + var(--b)); font-size: 15px; text-align: center; background: linear-gradient(#0000, #000b); pointer-events: none } #caption a { color: #a9c8ff; pointer-events: auto }
 #viewerClose { position: absolute; top: calc(12px + var(--t)); right: calc(12px + var(--r)); width: 48px; height: 48px; border-radius: 50%; background: #0009; display: grid; place-items: center } #viewerClose svg { width: 22px; height: 22px }
 @media (max-height: 640px) { .strip button, .strip .tile, .strip img { height: 82px } .strip .tile { font-size: 12px; gap: 2px } }
+
+/* Opening hours: the colour goes with the word, never alone. */
+.hours { margin: 3px 0 0; font-size: 15px; color: var(--soft) } .hours b { font-weight: 700 } .hours.open b, small.hours.open { color: light-dark(#0b7a3e, #6fdc9c) !important } .hours.soon b, small.hours.soon { color: light-dark(#9a5b00, #ffc566) !important } .hours.closed b, small.hours.closed { color: var(--redtext) !important }
+.week { padding-top: 2px } #card .week dt { width: 142px } .week + .tip { margin: 4px 0 12px } .week dd { white-space: pre-line } #card .week .today { font-weight: 700 } #card .week .today dt { color: var(--ink) }

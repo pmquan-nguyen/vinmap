@@ -33,6 +33,7 @@ Then open http://localhost:8000. Browsers give a page the GPS position only on `
 | `js/nav.js` | GPS and simulated ride |
 | `js/rider.js`, `js/tilt.js`, `js/sound.js` | demo ride only: the bike and rider with three stunts, steering by turning the phone, and sounds made in code |
 | `js/find.js` | reads coordinates and map links typed in the search box |
+| `js/hours.js` | reads opening hours and tells whether a shop is open now, in Vietnam time |
 | `js/gestures.js` | the camera over the map, and touch, mouse and wheel |
 | `js/overlay.js`, `js/labels.js` | route line, destination sign, handlebars, map labels |
 | `js/i18n.js` | Vietnamese and English text |

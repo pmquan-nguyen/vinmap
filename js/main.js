@@ -11,6 +11,7 @@ import { Venues, Cutaway } from './venues.js';
 import { Rider } from './rider.js';
 import { Sound } from './sound.js';
 import { Tilt } from './tilt.js';
+import { readHours, openState, clockOf, weekRows, vietnamNow } from './hours.js';
 import { readPoint } from './find.js';
 import { toLonLat, toWorld, dist, clamp, lerp, angleDiff, heading } from './geo.js';
 import { t, nameOf, noteOf, useOf, metres, plain, lang, setLang, store } from './i18n.js';
@@ -200,7 +201,7 @@ async function start() {
     $('rows').replaceChildren(...found.map(p => {
       const b = document.createElement('button'), box = document.createElement('div'), n = document.createElement('b'), d = document.createElement('small');
       b.className = 'row' + (map.places.includes(p) ? '' : ' other'); b.innerHTML = icon(p.category, p.shop);
-      n.textContent = nameOf(p); d.textContent = [useOf(p) || t(p.category), p.address].filter(Boolean).join(', '); box.append(n, d); b.append(box);
+      n.textContent = nameOf(p); d.textContent = [useOf(p) || t(p.category), p.address].filter(Boolean).join(', '); box.append(n, d); if (p.week) { const h = hoursNow(p); box.append(el('small', 'hours ' + h.cls, h.word + (h.rest ? ' · ' + h.rest.replace(/ \(.*/, '') : ''))); } b.append(box);
       if (times.get(p) != null) { const e = document.createElement('em'); e.textContent = clock(times.get(p)); b.append(e); }
       b.onclick = () => choose(p); return b;
     }));
@@ -237,6 +238,30 @@ async function start() {
   // Places with a 3D model to visit. The tour is a page of its own, so the map loads only this list of ids.
   let tours = new Set();
   fetch('tour/ids.json').then(r => r.ok ? r.json() : []).then(ids => { tours = new Set(ids); if (s.mode === 'preview') paint(); }).catch(() => {});
+  // ---------- opening hours ----------
+  for (const p of map.places) p.week = readHours(p.opening_hours);
+  // What to say about a shop right now. Unknown hours are called unknown, never guessed.
+  function hoursNow(p) {
+    if (!p.week) return { cls: 'unknown', word: p.opening_hours ? t('readHours', p.opening_hours) : t('noHours'), rest: '' };
+    const o = openState(p.week); if (o.always) return { cls: 'open', word: t('openAll'), rest: '' };
+    if (o.never) return { cls: 'closed', word: t('closedNow'), rest: '' };
+    const when = clockOf(o.at) + (o.open || o.ahead === 0 ? '' : ' ' + (o.ahead === 1 ? t('tomorrow') : t('days').split(',')[o.day]));
+    const mall = /^Mall hours/.test(p.opening_hours_note || '') ? ` (${t('mallHours')})` : '';
+    return o.open ? { cls: o.left <= 45 ? 'soon' : 'open', word: t(o.left <= 45 ? 'closing' : 'openNow'), rest: t('closesAt', when) + mall } : { cls: 'closed', word: t(o.left <= 45 ? 'opening' : 'closedNow'), rest: t('opensAt', when) + mall };
+  }
+  function statusLine(p) { const h = hoursNow(p), e = el('p', 'hours ' + h.cls); e.append(el('b', '', h.word)); if (h.rest) e.append(' · ' + h.rest); return e; }
+  function hoursTable(p) {
+    const box = el('dl', 'week'), names = t('days').split(','), today = vietnamNow().day;
+    for (const r of weekRows(p.week)) {
+      const d = el('div', today >= r.from && today <= r.to ? 'today' : ''), all = r.from === 0 && r.to === 6;
+      d.append(el('dt', '', all ? t('everyDay') : r.from === r.to ? names[r.from] : `${names[r.from]} – ${names[r.to]}`), el('dd', '', !r.hours.length ? t('dayOff') : r.hours.map(([a, b]) => b - a >= 1440 ? t('allDay') : `${clockOf(a)} – ${b === 1440 ? '24:00' : clockOf(b)}`).join('\n'))); box.append(d);
+    }
+    const note = el('p', 'tip', [p.opening_hours_note && noteOf(p.opening_hours_note), t('holidays')].filter(Boolean).join(' ')); return [box, note];
+  }
+  // The clock moves on while a card is open.
+  function tick() { const old = $('card').querySelector('.hours'); if (s.mode === 'preview' && old && s.dest?.shop) { const n = statusLine(s.dest); if (n.textContent !== old.textContent || n.className !== old.className) old.replaceWith(n); } }
+  setInterval(tick, 15000); document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+
   // Real photos of the shops, and for every shop its page on Google Maps, where people post theirs.
   let album = {};
   fetch('data/photos.json').then(r => r.ok ? r.json() : {}).then(a => { album = a; if (s.mode === 'preview') paint(); }).catch(() => {});
@@ -283,9 +308,9 @@ async function start() {
     const go = el('div', 'go'), a = el('button', 'main', t(s.pending ? 'starting' : 'start')), c = el('button', 'alt', t('sim')); a.id = 'startGps'; c.id = 'startSim';
     a.onclick = () => launch('gps'); c.onclick = () => launch('sim'); a.disabled = !r || s.pending; c.disabled = !r; go.append(a, c);
     const info = el('dl'), more = el('div', 'more');
-    for (const [k, v] of [['address', p.address], ['floor', p.floor], ['hours', p.opening_hours], ['phone', p.phone]]) if (v) { const d = el('div'); d.append(el('dt', '', t(k)), el('dd', '', v)); info.append(d); }
+    for (const [k, v] of [['address', p.address], ['floor', p.floor], ['phone', p.phone]]) if (v) { const d = el('div'); d.append(el('dt', '', t(k)), el('dd', '', v)); info.append(d); }
     card.replaceChildren(head, from, modes);
-    if (p.shop) head.after(photoStrip(p));
+    if (p.shop) { head.after(photoStrip(p)); box.append(statusLine(p)); }
     if (p.at && !gps) { const b = el('button', 'fromHere', t('asStart')); b.onclick = startHere; modes.after(b); }
     if (p.category === 'street') card.append(el('p', 'note', t('midStreet')));
     if (p.at && r?.lastLeg > 60) card.append(el('p', 'note', t('farRoad', metres(r.lastLeg))));
@@ -296,6 +321,7 @@ async function start() {
     if (p.location_confidence === 'approximate') more.append(el('p', 'note', t('approx') + (p.location_note ? `. ${noteOf(p.location_note)}` : '')));
     more.append(info); if (!gps) more.append(el('p', 'tip', t('holdTip')));
     if (p.venue) more.prepend(el('p', 'note', t(p.photo ? 'byPhoto' : 'drawn')));
+    if (p.week) more.prepend(...hoursTable(p));
     if (tours.has(p.id)) { const v = el('a', 'tour', t('tour')); v.href = 'tour/index.html#' + encodeURIComponent(p.id); more.append(v); }
     card.append(go, more);
   }
