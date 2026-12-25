@@ -246,7 +246,7 @@ async function start() {
     const o = openState(p.week); if (o.always) return { cls: 'open', word: t('openAll'), rest: '' };
     if (o.never) return { cls: 'closed', word: t('closedNow'), rest: '' };
     const when = clockOf(o.at) + (o.open || o.ahead === 0 ? '' : ' ' + (o.ahead === 1 ? t('tomorrow') : t('days').split(',')[o.day]));
-    const mall = /^Mall hours/.test(p.opening_hours_note || '') ? ` (${t('mallHours')})` : '';
+    const n = p.opening_hours_note || '', mall = /^Mall hours/.test(n) ? ` (${t('mallHours')})` : /^From a listing/.test(n) ? ` (${t('unsure')})` : '';
     return o.open ? { cls: o.left <= 45 ? 'soon' : 'open', word: t(o.left <= 45 ? 'closing' : 'openNow'), rest: t('closesAt', when) + mall } : { cls: 'closed', word: t(o.left <= 45 ? 'opening' : 'closedNow'), rest: t('opensAt', when) + mall };
   }
   function statusLine(p) { const h = hoursNow(p), e = el('p', 'hours ' + h.cls); e.append(el('b', '', h.word)); if (h.rest) e.append(' · ' + h.rest); return e; }
