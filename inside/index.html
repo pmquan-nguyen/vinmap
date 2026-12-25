@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Tham quan bên trong VinUni</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700;800&display=swap&subset=vietnamese">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Mô hình 3D bên trong tòa nhà. Kéo để nhìn quanh, chạm vào sàn để bước tới."></canvas>
+<header>
+  <div><h1 id="name">VinUni</h1><p id="where" role="status">Đang dựng mô hình…</p></div>
+  <button id="about" aria-expanded="false" aria-controls="info">Thật hay đoán?</button>
+</header>
+<section id="info" hidden>
+  <button id="marks" aria-pressed="false"><i></i><span>Tô tím phần đoán</span></button>
+</section>
+<div id="floors" role="group" aria-label="Tầng"></div>
+<div id="stick" aria-hidden="true"><i></i></div>
+<p id="tip" role="status"></p>
+<section id="picker" hidden aria-label="Chọn phòng">
+  <div><input id="find" type="search" placeholder="Tìm phòng" aria-label="Tìm phòng" autocomplete="off"><button id="shut">Đóng</button></div>
+  <div id="rows"></div>
+</section>
+<nav id="dock">
+  <div id="route" hidden><p><b id="to"></b><span id="left"></span></p><button id="walk"></button><button id="stop">Hủy</button></div>
+  <div id="link" hidden></div>
+  <div id="go"><button id="pick" aria-expanded="false" aria-controls="picker">Tìm phòng</button><button id="above" aria-pressed="false">Từ trên</button><a href="../">Về bản đồ</a></div>
+</nav>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

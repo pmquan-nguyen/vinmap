@@ -19,6 +19,9 @@ import { Regions } from './regions.js';
 import { toLonLat, toWorld, dist, clamp, lerp, angleDiff, heading } from './geo.js';
 import { t, nameOf, noteOf, useOf, metres, plain, lang, setLang, store } from './i18n.js';
 
+// Buildings that can be walked through, see inside/: theatre, library, sports complex and Building M.
+const INSIDE = { 'b:vinuni-phase2-M': 'M', 'vinuni-library': 'A', 'vinuni-auditorium': 'B', 'vinuni-sports': 'K' };
+
 const $ = id => document.getElementById(id), body = document.body, RAD = Math.PI / 180;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const ARROWS = {
@@ -396,6 +399,7 @@ async function start() {
     if (p.week) more.prepend(...hoursTable(p));
     if (p.shop) assistant.ready().then(({ reports }) => { if (reports) { const b = el('button', 'wrong', t('wrong')); b.onclick = () => assistant.report(p); more.append(b); } });
     if (tours.has(p.id)) { const v = el('a', 'tour', t('tour')); v.href = 'tour/index.html#' + encodeURIComponent(p.id); more.append(v); }
+    if (INSIDE[p.id]) { const v = el('a', 'tour', t('inside')); v.href = 'inside/index.html?toa=' + INSIDE[p.id]; card.append(v); }
     card.append(go, more);
   }
 
