@@ -266,7 +266,9 @@ async function start() {
   let known = new Map(), knownLang = '';
   function wordsFor(p) {
     if (knownLang !== lang) { known = new Map(); knownLang = lang; }
-    if (!known.has(p)) known.set(p, { name: index([p.name, p.name_en].filter(Boolean).join(' ')), all: index([p.name, p.name_en, p.cuisine, p.address, p.inside, p.use_vi, p.use_en, p.shop && areaName(areaOf(p)), t(p.category), p.shop && !/noodle|dessert/.test(p.shop) ? t('k_' + p.shop) : ''].filter(Boolean).join(' | ')) });
+    // Noodles and desserts are labelled with several dishes, so their label would show a bún shop to someone who wants phở.
+    const label = p.shop && !/noodle|dessert/.test(p.shop) ? t('k_' + p.shop) : '';
+    if (!known.has(p)) known.set(p, { kind: index(p.shop ? [t(p.category), label].join(' ') : ''), name: index([p.name, p.name_en].filter(Boolean).join(' ')), all: index([p.name, p.name_en, p.cuisine, p.address, p.inside, p.use_vi, p.use_en, p.shop && areaName(areaOf(p)), t(p.category), label].filter(Boolean).join(' | ')) });
     return known.get(p);
   }
   let centres = [];
@@ -281,7 +283,9 @@ async function start() {
 
   function find(q) {
     const run = loose => {
-      const m = matcher(q, loose), tier = p => { const w = wordsFor(p), name = m(w.name); return name ? [p.name, p.name_en].some(n => n && index(n).words.join(' ') === exact) ? 4 : name + 1 : m(w.all) ? 1 : 0; };
+      const m = matcher(q, loose), tier = p => { const w = wordsFor(p), name = m(w.name);
+        // Someone looking for "cà phê" wants the nearest one, whether or not its name says so.
+        return m(w.kind) === 2 ? 3 : name ? [p.name, p.name_en].some(n => n && index(n).words.join(' ') === exact) ? 4 : name + 1 : m(w.all) ? 1 : 0; };
       const pick = list => list.map(p => ({ p, n: tier(p) })).filter(r => r.n);
       return { food: pick(map.places.filter(p => s.cat === 'all' || p.category === s.cat)), other: s.cat === 'all' ? pick([...map.landmarks, ...buildings, ...streets]) : [] };
     };
