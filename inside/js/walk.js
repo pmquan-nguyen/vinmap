@@ -10,7 +10,8 @@ export class Walk {
   }
   cell(x, z) { const i = Math.floor(x / CELL), j = Math.floor(z / CELL); return i < 0 || j < 0 || i >= W || j >= H ? -1 : j * W + i; }
   open(x, z) { const c = this.cell(x, z); return c >= 0 && x > BODY && z > BODY && x < SIZE.w - BODY && z < SIZE.d - BODY && !this.shut[c]; }
-  y(x, z) { let y = 0; for (const [x0, z0, x1, z1, h] of this.raised) if (x >= x0 && x <= x1 && z >= z0 && z <= z1) y = Math.max(y, h); return y; }
+  // Height of the floor: 0, or that of the highest raised or sunken part here.
+  y(x, z) { let y = -Infinity; for (const [x0, z0, x1, z1, h] of this.raised) if (x >= x0 && x <= x1 && z >= z0 && z <= z1) y = Math.max(y, h); return y > -Infinity ? y : 0; }
   near(x, z, far = 4) { for (let r = 0; r <= far; r += 0.15) for (let a = 0; a < 16; a++) { const p = x + Math.cos(a * 0.3927) * r, q = z + Math.sin(a * 0.3927) * r; if (this.open(p, q)) return { x: p, z: q }; } return null; }
   clear(a, b, roomy) { const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.1); for (let i = 0; i <= n; i++) { const x = a.x + (b.x - a.x) * i / n, z = a.z + (b.z - a.z) * i / n; if (!this.open(x, z) || (roomy && this.close[this.cell(x, z)])) return false; } return true; }
   // A* over the cells; keeping off the walls is worth a small detour.
