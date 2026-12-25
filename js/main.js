@@ -358,6 +358,7 @@ async function start() {
     if (p.rough) more.append(el('p', 'note', t('rough')));
     if (p.status && p.status !== 'built') more.append(el('p', 'note', t(p.kind === 'construction_site' ? 'site' : 'unfinished')));
     if (p.location_confidence === 'approximate') more.append(el('p', 'note', t('approx') + (p.location_note ? `. ${noteOf(p.location_note)}` : '')));
+    if (p.area && /^tq-/.test(p.id)) more.append(el('p', 'note', t('registry')));
     more.append(info); if (!gps) more.append(el('p', 'tip', t('holdTip')));
     if (p.venue) more.prepend(el('p', 'note', t(p.photo ? 'byPhoto' : 'drawn')));
     if (p.week) more.prepend(...hoursTable(p));
