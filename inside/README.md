@@ -19,4 +19,4 @@ A room name is given only where its door sign could be read in a photo, or for t
 
 ## More than one building
 
-`inside/?toa=A` opens another building; without `toa` it is Building M. `js/plan.js` lists the buildings and explains what a building module exports. `m.js`, `a.js`, `b.js` and `k.js` hold the size, stairs, outer walls and the "Thật hay đoán?" text; the files they import hold the rooms. `js/kit.js` has things several buildings use. Buildings A, B and K have no public floor plan: where their rooms lie is a guess, and the page says so.
+`inside/?toa=A` opens another building; without `toa` it is Building M. `js/plan.js` lists the buildings and explains what a building module exports. `m.js`, `a.js`, `b.js`, `k.js`, `i.js`, `j.js` and `l.js` hold the size, stairs, outer walls and the "Thật hay đoán?" text; the files they import hold the rooms. `js/kit.js` has things several buildings use. Buildings A, B, K, I and J have no public floor plan: where their rooms lie is a guess, and the page says so. `L` is not a building: it shows typical classrooms side by side, because the pictures do not say where they are.
