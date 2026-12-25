@@ -5,14 +5,14 @@ import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), dist = join(root, 'dist');
-const PAGES = ['index.html', 'tour/index.html'];
+const PAGES = ['index.html', 'tour/index.html', 'inside/index.html'];
 const COPY = ['data', 'img', 'tour/ids.json', 'tour/models.json', 'tour/photos.json', 'vendor/three-LICENSE.txt'];
 const ALLOWED = new Set(['.html', '.css', '.js', '.json', '.webp', '.txt']);
 
 await rm(dist, { recursive: true, force: true });
 await build({
   absWorkingDir: root, outdir: dist, outbase: root,
-  entryPoints: ['js/main.js', 'tour/js/main.js', 'style.css', 'tour/style.css'],
+  entryPoints: ['js/main.js', 'tour/js/main.js', 'inside/js/main.js', 'style.css', 'tour/style.css', 'inside/style.css'],
   alias: { three: './vendor/three.module.js' },
   bundle: true, splitting: true, format: 'esm', minify: true, sourcemap: false, target: 'safari16',
   legalComments: 'eof', chunkNames: 'chunks/[hash]', logLevel: 'warning',

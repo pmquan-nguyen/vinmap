@@ -37,6 +37,7 @@ Then open http://localhost:8000. Browsers give a page the GPS position only on `
 | `js/world.js` | builds the scene: ground, roads, light |
 | `js/buildings.js`, `js/landmarks.js` | building styles, tower names, landmark models |
 | `js/campus-models.js` | VinUni main gate, fountain square and service gates, modelled after photographs that are not in this repository. The dormitory gate is a guess |
+| `inside/` | walk through VinUni's Building M, a page of its own; see `inside/README.md` |
 | `js/street.js`, `js/shapes.js` | courts, bus stops, cranes; mesh helpers |
 | `js/venues.js` | sets each shop's 3D model into the wall of its building, and shows the ones close by |
 | `js/shops.js` | which kind of food a place sells; the pictures are `img/food/`, made by `tools/food_pictures.js` |

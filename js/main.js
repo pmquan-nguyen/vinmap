@@ -396,6 +396,8 @@ async function start() {
     if (p.week) more.prepend(...hoursTable(p));
     if (p.shop) assistant.ready().then(({ reports }) => { if (reports) { const b = el('button', 'wrong', t('wrong')); b.onclick = () => assistant.report(p); more.append(b); } });
     if (tours.has(p.id)) { const v = el('a', 'tour', t('tour')); v.href = 'tour/index.html#' + encodeURIComponent(p.id); more.append(v); }
+    // Building M can be walked through; see inside/.
+    if (p.id === 'b:vinuni-phase2-M') { const v = el('a', 'tour', t('inside')); v.href = 'inside/index.html'; card.append(v); }
     card.append(go, more);
   }
 
