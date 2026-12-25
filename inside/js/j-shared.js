@@ -56,9 +56,6 @@ function arched(f, x, z, w = 2.4, spring = 2.3) {
   for (const u of [-r, -r / 3, r / 3, r]) bar([x + u, 0.15, z + 0.03], [x + u, spring, z + 0.03], Math.abs(u) === r ? 0.07 : 0.05);
   for (const y of [0.15, 1.7, spring]) bar([x - r, y, z + 0.03], [x + r, y, z + 0.03]);
 }
-function extinguisherCabinet(f, x, z) {
-  f.b.box(x, 0.45, z, 0.7, 1.15, 0.12, '#b8232a'); f.b.side(x + 0.27, z - 0.065, x - 0.27, z - 0.065, 0.55, 1.5, '#e8ecee', { kind: 'glass' });
-}
 
 // ---------- cafeteria, x 0 to 18 ----------
 // Words of the serving wall, drawn across several plates.
@@ -104,6 +101,22 @@ function cafeteria(f) {
 }
 
 // ---------- social hub, x 18 to 28 ----------
+// The back wall: dark panelling in square frames with two outlined words, and strings of small flags under the grid.
+function slogan(f) {
+  const { b } = f;
+  b.side(27.9, 15.9, 18.1, 15.9, 0, H - 0.01, '#2f3033');
+  for (let x = 18.1; x < 28; x += 0.98) b.bar([x, 0, 15.89], [x, H - 0.01, 15.89], 0.035, '#45464a');
+  for (let y = 0.4; y < H; y += 0.9) b.bar([18.1, y, 15.89], [27.9, y, 15.89], 0.035, '#45464a');
+  for (const [word, y, w, h] of [['HAND', 2.15, 2.2, 0.62], ['HEAD', 1.15, 3.4, 0.95]]) f.plate([23, 15.86], true, -1, y, w, h, (g, cw, ch) => {
+    g.font = `300 ${Math.round(ch * 0.95)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = Math.max(2, ch * 0.025); g.strokeStyle = '#ffffff';
+    g.strokeText(word, cw / 2, ch * 0.54, cw * 0.96);
+  });
+  const colours = ['#b8232a', '#2b56b0', '#e0c32f', '#1f7a46', '#f3f2ee', '#e0761f'];
+  [4, 8, 12].forEach((z, k) => {
+    b.bar([18.6, 3.36, z], [27.4, 3.36, z], 0.01, '#e9e9e6');
+    for (let i = 0; i < 8; i++) { const x = 19 + i * 1.1; b.face([[x + 0.18, 3.36, z], [x, 3.02, z], [x - 0.18, 3.36, z]], colours[(i + k * 2) % 6]); }
+  });
+}
 function poolTable(f, x, z) {
   const { b } = f, w = 1.45, d = 2.7, red = '#8a3a22';
   b.box(x, 0.62, z, w, 0.18, d, red); b.up(x - w / 2 + 0.11, z - d / 2 + 0.11, x + w / 2 - 0.11, z + d / 2 - 0.11, 0.805, '#8fb6dd');
@@ -117,11 +130,11 @@ function cafeSet(f, x, z) {
   for (const a of [0.6, 2.7, 4.8]) deskChair(f, x - Math.sin(a) * 0.68, z - Math.cos(a) * 0.68, a);
 }
 // The folding chair with a black mesh back and an orange seat, on castors.
-function deskChair(f, x, z, a) {
+function deskChair(f, x, z, a, seat = ORANGE, mesh = '#2b2d31') {
   const { b } = f, at = place(x, z, a);
-  b.box(x, 0.45, z, 0.46, 0.06, 0.44, ORANGE, { a });
+  b.box(x, 0.45, z, 0.46, 0.06, 0.44, seat, { a });
   const back = [at(-0.19, -0.23, 0.6), at(0.19, -0.23, 0.6), at(0.22, -0.28, 0.95), at(-0.22, -0.28, 0.95)];
-  b.face(back, '#2b2d31'); b.face([...back].reverse(), '#2b2d31');
+  b.face(back, mesh); b.face([...back].reverse(), mesh);
   for (const u of [-0.21, 0.21]) { b.bar(at(u, -0.23, 0.45), at(u, -0.27, 0.9), 0.028, METAL); b.bar(at(u, -0.22, 0.04), at(u, 0.14, 0.45), 0.028, METAL); b.bar(at(u, 0.24, 0.04), at(u, -0.14, 0.45), 0.028, METAL); for (const v of [-0.22, 0.24]) { const p = at(u, v, 0); b.box(p[0], 0, p[2], 0.04, 0.055, 0.06, BLACK, { a }); } }
 }
 function hub(f) {
@@ -132,7 +145,7 @@ function hub(f) {
   for (const [x, z] of [[20.2, 4], [22.4, 7], [20.6, 10.6], [23.4, 12.6]]) globe(f, x, z, 2.6);
   poolTable(f, 24.8, 6.2); cone(f, 24.8, 5.5, 2.3); cone(f, 24.8, 6.9, 2.3);
   cafeSet(f, 20.4, 4.2); cafeSet(f, 20.8, 10.6);
-  arched(f, 23, 0.085, 3.2, 2.4); panels(f, 27.9, 15.9, 18.1, 15.9, 3.3);
+  arched(f, 23, 0.085, 3.2, 2.4); slogan(f);
   f.maybe(true, () => {
     // A sofa and a low table at the back.
     f.solid(24.8, 0, 14.9, 2.6, 0.42, 0.8, '#b9a58a'); b.box(24.8, 0.42, 15.2, 2.6, 0.45, 0.2, '#b9a58a'); for (const s of [-1.22, 1.22]) b.box(24.8 + s, 0.42, 14.85, 0.18, 0.22, 0.7, '#b9a58a');
@@ -143,25 +156,50 @@ function hub(f) {
 }
 
 // ---------- reading room, x 28 to 34 ----------
+// A white folding table on grey legs with castors.
 function foldingTable(f, x, z) {
   const { b } = f;
-  b.box(x, 0.73, z, 1.7, 0.035, 0.6, WHITE); b.box(x, 0.4, z + 0.18, 1.45, 0.24, 0.02, '#2b2d31');
-  for (const s of [-0.75, 0.75]) { b.bar([x + s, 0.07, z], [x + s, 0.73, z], 0.05, METAL); b.bar([x + s, 0.07, z - 0.28], [x + s, 0.07, z + 0.28], 0.045, METAL); }
-  f.block(x - 0.85, z - 0.3, x + 0.85, z + 0.3);
+  b.box(x, 0.73, z, 1.4, 0.035, 0.6, WHITE);
+  for (const s of [-0.6, 0.6]) { b.bar([x + s, 0.07, z], [x + s, 0.73, z], 0.05, METAL); b.bar([x + s, 0.07, z - 0.27], [x + s, 0.07, z + 0.27], 0.045, METAL); for (const t of [-0.27, 0.27]) b.box(x + s, 0, z + t, 0.05, 0.06, 0.05, BLACK); }
+  f.block(x - 0.7, z - 0.3, x + 0.7, z + 0.3);
+}
+// Lilac-grey fabric panels with white joints, from 0.9 m up, on a wall from (x0, z0) on your left to (x1, z1). doors: [from, to] along the wall.
+function fabric(f, x0, z0, x1, z1, doors = []) {
+  const l = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(l / 1.2)), at = t => [x0 + (x1 - x0) * t, z0 + (z1 - z0) * t];
+  for (let i = 0; i < n; i++) {
+    const p = at((i + 0.02) / n), q = at((i + 0.98) / n), u = i / n * l, v = (i + 1) / n * l, door = doors.some(([a, c]) => v > a && u < c);
+    for (let j = door ? 2 : 0; j < 3; j++) f.b.side(p[0], p[1], q[0], q[1], 0.92 + j * 0.92, 1.8 + j * 0.92, '#a79fb0');
+  }
+}
+// A felt study pod that opens towards -z: corners cut to look rounded, a dark frame, a glass door and a blue inside.
+function pod(f, x, z) {
+  const { b } = f, felt = '#cfc9d0', frame = '#5f686d', blue = '#0f8fc4', h = 2.2, w = 0.65, d = 0.6, c = 0.1;
+  const out = [[-w + c, -d], [-w, -d + c], [-w, d - c], [-w + c, d], [w - c, d], [w, d - c], [w, -d + c], [w - c, -d]].map(([u, v]) => [x + u, z + v]);
+  for (let i = 0; i < 7; i++) b.side(...out[i], ...out[i + 1], 0, h, felt);
+  b.face(out.map(([u, v]) => [u, h, v]).reverse(), felt);
+  const i = w - c, front = z - d, back = z + d - 0.09;
+  b.side(x + i, back, x - i, back, 0.05, h - 0.12, blue); b.side(x - i, back, x - i, front, 0.05, h - 0.12, blue); b.side(x + i, front, x + i, back, 0.05, h - 0.12, blue);
+  b.down(x - i, front, x + i, back, h - 0.12, '#e8eaec'); b.up(x - i, front, x + i, back, 0.02, '#55585c');
+  const m = x + 0.02;
+  for (const u of [x - w + c, m, x + w - c]) b.bar([u, 0, front - 0.01], [u, h, front - 0.01], 0.07, frame);
+  for (const y of [0.05, h - 0.06]) b.bar([x - w + c, y, front - 0.01], [x + w - c, y, front - 0.01], 0.1, frame);
+  b.side(m, front - 0.02, x - w + c, front - 0.02, 0.1, h - 0.1, '#bcd3dc', { glass: true });
+  b.bar([x - 0.1, 1.0, front - 0.05], [x - 0.1, 1.14, front - 0.05], 0.03, BLACK);
+  b.box(x, 0.72, back - 0.2, 0.9, 0.035, 0.38, WHITE); b.cyl(x + 0.15, 0.4, z - 0.1, 0.17, 0.06, '#8d9196', {}, 8); b.cyl(x + 0.15, 0, z - 0.1, 0.03, 0.4, CHAIR, {}, 5);
+  b.lamp(x, z, h - 0.13, 0.07);
+  f.block(x - w, z - d, x + w, z + d);
 }
 function reading(f) {
   const { b } = f;
   arched(f, 31, 0.085, 3, 2.3);
-  for (const z of [3.4, 6.4, 9.4]) for (const x of [29.25, 32.75]) { foldingTable(f, x, z); deskChair(f, x - 0.4, z - 0.6, 0); deskChair(f, x + 0.4, z - 0.6, 0); }
-  panels(f, 28.1, 0.1, 28.1, 15.9, 3.7);
-  plant(f, 28.7, 1.1, 1.6); extinguisherCabinet(f, 33.2, 15.82);
-  f.maybe(true, () => {
-    // Shelves of books along the back.
-    f.solid(30.3, 0, 15.6, 3.6, 2.1, 0.4, '#d9c29a');
-    const colours = ['#b8463c', '#2f5f8f', '#d9a53a', '#4d7d52', '#7a5a8c', '#c9c4b8'];
-    for (const y of [0.25, 0.7, 1.15, 1.6]) { b.side(32.05, 15.395, 28.55, 15.395, y, y + 0.36, '#6e5436'); for (let i = 0; i < 17; i++) { const x = 28.65 + i * 0.2; b.side(x + 0.15, 15.385, x, 15.385, y, y + 0.22 + (i * 7 % 5) * 0.025, colours[(i + Math.round(y * 3)) % 6]); } }
-  });
-  for (const x of [29.5, 32.5]) for (const z of [2.5, 6, 9.5, 13]) b.lamp(x, z, H - 0.012, 0.11);
+  for (const z of [2.6, 4.4, 6.2, 8, 9.8]) for (const x of [29.6, 32.4]) { foldingTable(f, x, z); for (const s of [-0.33, 0.33]) deskChair(f, x + s, z - 0.55, 0, '#1b1c1f', '#c2185b'); }
+  // The white board between the two pods.
+  b.side(32, 15.86, 30, 15.86, 0.95, 2.15, '#fbfcfc'); b.box(31, 0.91, 15.86, 2.05, 0.04, 0.08, METAL); b.box(31, 2.15, 15.87, 2.05, 0.04, 0.03, METAL);
+  for (const x of [29.05, 32.95]) pod(f, x, 15.25);
+  fabric(f, 28.095, 15.9, 28.095, 0.1, [[1.6, 3.4]]); fabric(f, 33.905, 0.1, 33.905, 15.9, [[10.9, 13]]);
+  fabric(f, 33.9, 15.9, 28.1, 15.9); fabric(f, 28.1, 0.095, 29.4, 0.095); fabric(f, 32.6, 0.095, 33.9, 0.095);
+  plant(f, 28.7, 1.1, 1.6);
+  for (const x of [29.5, 31, 32.5]) for (const z of [2.5, 5, 7.5, 10, 12.5]) b.lamp(x, z, H - 0.012, 0.09);
 }
 
 // ---------- lobby, x 34 to 42 ----------
@@ -200,8 +238,8 @@ export const floor1 = {
     jtile: [2.4, g => { g.fillStyle = '#d6d5d0'; g.fillRect(0, 0, 512, 512); g.strokeStyle = '#b6b5b0'; g.lineWidth = 2; for (let i = 0; i <= 512; i += 128) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 512); g.moveTo(0, i); g.lineTo(512, i); g.stroke(); } }],
   },
   rooms: [
-    ['', 'jcafe', 0, 0, 18, 16, 'Nhà ăn', SEEN], ['', 'jcafe', 18, 0, 28, 16, 'Phòng sinh hoạt chung'],
-    ['', 'jcafe', 28, 0, 34, 16, 'Phòng đọc'], ['', 'jlobby', 34, 0, 42, 16, 'Sảnh ký túc xá'],
+    ['', 'jcafe', 0, 0, 18, 16, 'Nhà ăn', SEEN], ['', 'jcafe', 18, 0, 28, 16, 'Phòng sinh hoạt chung', SEEN],
+    ['', 'jcafe', 28, 0, 34, 16, 'Phòng đọc', SEEN], ['', 'jlobby', 34, 0, 42, 16, 'Sảnh ký túc xá'],
   ],
   walls: [
     [0, 0, 42, 0, [[38, 2.4, 'out']]], [0, 16, 42, 16], [0, 0, 0, 16], [42, 0, 42, 16, [[1.6, 1.8, 'gap']]],

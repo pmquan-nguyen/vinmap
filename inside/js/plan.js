@@ -2,9 +2,9 @@
 // Metres: x runs along the building, z across it, y = 0 is the floor of every storey.
 import { addSurfaces } from './surfaces.js';
 
-const BUILDINGS = { M: () => import('./m.js'), A: () => import('./a.js'), B: () => import('./b.js'), K: () => import('./k.js'), I: () => import('./i.js'), J: () => import('./j.js'), L: () => import('./l.js'), C: () => import('./c.js'), G: () => import('./g.js') };
+const BUILDINGS = { M: () => import('./m.js'), A: () => import('./a.js'), B: () => import('./b.js'), K: () => import('./k.js'), I: () => import('./i.js'), J: () => import('./j.js'), L: () => import('./l.js'), C: () => import('./c.js'), G: () => import('./g.js'), E: () => import('./e.js'), F: () => import('./f.js') };
 
-export const TITLES = { M: 'Tòa M, Giảng đường', A: 'Tòa A, Thư viện', B: 'Tòa B, Hội trường', C: 'Tòa C, Giảng đường', G: 'Tòa G, Phòng thí nghiệm', K: 'Tòa K, Thể thao trong nhà', I: 'Tòa I, Sảnh chính', J: 'Tòa J, Ký túc xá', L: 'Phòng học VinUni (chưa rõ tòa)' };
+export const TITLES = { M: 'Tòa M, Giảng đường', A: 'Tòa A, Thư viện', B: 'Tòa B, Hội trường', C: 'Tòa C, Giảng đường', E: 'Tòa E, Căng tin và giảng đường', F: 'Tòa F, Trung tâm mô phỏng y khoa', G: 'Tòa G, Phòng thí nghiệm', K: 'Tòa K, Thể thao trong nhà', I: 'Tòa I, Sảnh chính', J: 'Tòa J, Ký túc xá', L: 'Phòng học VinUni (chưa rõ tòa)' };
 
 // Looks shared by rooms. h is the height of the ceiling. A building may add its own, with these extras:
 // own: walls, floor and ceiling are drawn in detail(); bare: no windows and lamps of the usual kind; dado: [height, paint] of a band along the foot of the walls.
