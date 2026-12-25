@@ -1,7 +1,7 @@
 // Writes the public site to dist/: only the files the pages load, code bundled and minified, no source maps.
 import { build } from 'esbuild';
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
-import { dirname, extname, join } from 'node:path';
+import { dirname, extname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), dist = join(root, 'dist');
@@ -10,19 +10,23 @@ const COPY = ['data', 'img', 'tour/ids.json', 'tour/models.json', 'tour/photos.j
 const ALLOWED = new Set(['.html', '.css', '.js', '.json', '.webp', '.txt']);
 
 await rm(dist, { recursive: true, force: true });
-await build({
+const { metafile } = await build({
   absWorkingDir: root, outdir: dist, outbase: root,
   entryPoints: ['js/main.js', 'tour/js/main.js', 'inside/js/main.js', 'style.css', 'tour/style.css', 'inside/style.css'],
   alias: { three: './vendor/three.module.js' },
-  bundle: true, splitting: true, format: 'esm', minify: true, sourcemap: false, target: 'safari16',
+  metafile: true, bundle: true, splitting: true, format: 'esm', minify: true, sourcemap: false, target: 'safari16',
   legalComments: 'eof', chunkNames: 'chunks/[hash]', logLevel: 'warning',
 });
 for (const page of PAGES) {
   // The bundle has Three.js inside, so the import map goes, and with it the only inline script.
   const html = (await readFile(join(root, page), 'utf8')).replace(/<script type="importmap">.*?<\/script>\n?/s, '');
   if (/<script(?![^>]*\ssrc=)|\sstyle="|\son\w+="/i.test(html)) throw new Error(`${page}: inline code is blocked by the security headers`);
+  // Name the files the page's script needs at once, so that a phone fetches them together and not one after another.
+  const parts = new Set(), add = file => { for (const i of metafile.outputs[file].imports) if (i.kind === 'import-statement' && !parts.has(i.path)) { parts.add(i.path); add(i.path); } };
+  add(`dist/${join(dirname(page), 'js/main.js')}`);
+  const links = [...parts].map(p => `<link rel="modulepreload" href="${relative(dirname(join('dist', page)), p)}">\n`).join('');
   await mkdir(dirname(join(dist, page)), { recursive: true });
-  await writeFile(join(dist, page), html);
+  await writeFile(join(dist, page), html.replace('</head>', links + '</head>'));
 }
 for (const path of COPY) await cp(join(root, path), join(dist, path), { recursive: true });
 

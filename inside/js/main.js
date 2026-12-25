@@ -17,7 +17,7 @@ async function start() {
   const canvas = $('view'); let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch { $('where').textContent = 'Trình duyệt này không vẽ được 3D. Hãy thử Chrome hoặc Safari mới.'; return; }
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   // Signs are drawn once, so their typeface has to be here first.
-  await Promise.race([Promise.all(['700 30px "Be Vietnam Pro"', '800 30px "Be Vietnam Pro"'].map(f => document.fonts.load(f, 'Tòa M học'))), new Promise(r => setTimeout(r, 3000))]).catch(() => {});
+  await Promise.race([Promise.all(['700 30px "Be Vietnam Pro"', '800 30px "Be Vietnam Pro"'].map(f => document.fonts.load(f, 'Tòa M học'))), new Promise(r => setTimeout(r, 1500))]).catch(() => {});
 
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(68, 1, 0.06, 260); scene.background = new THREE.Color('#22304a');
   const sky = new THREE.HemisphereLight('#ffffff', '#fbf6f0', 2.35), a = new THREE.DirectionalLight('#fff4e2', 0.75), c = new THREE.DirectionalLight('#dfe8ff', 0.4); a.position.set(0.5, 0.75, 0.9); c.position.set(-0.8, 0.3, -0.45); scene.add(sky, a, c);

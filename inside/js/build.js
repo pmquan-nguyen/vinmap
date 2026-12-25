@@ -6,17 +6,20 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z), C = new Map();
 const color = c => { if (!C.has(c)) { const k = new THREE.Color(c); C.set(c, [k.r, k.g, k.b]); } return C.get(c); };
 const GUESS = new THREE.Color('#9d7bff');
 
+const small = (Type, from, k) => { const to = new Type(from.length); for (let i = 0; i < to.length; i++) to[i] = Math.round(from[i] * k); return to; };
+
 export class Builder {
-  constructor() { this.bins = new Map(); this.extra = []; this.guess = false; }
-  bin(kind) { const key = kind + (this.guess ? '|?' : ''); if (!this.bins.has(key)) this.bins.set(key, { p: [], n: [], c: [], u: [] }); return this.bins.get(key); }
+  constructor() { this.bins = new Map(); this.extra = []; this.guess = false; this.place = null; }
+  bin(kind) { const key = kind + (this.guess ? '|?' : ''); if (!this.bins.has(key)) this.bins.set(key, { p: [], n: [], c: [], u: [], i: [] }); return this.bins.get(key); }
   // A convex face; its corners run counter-clockwise seen from the front. paint: a colour, or the name of a surface.
   // tint is a colour for a surface. opt.glow: shines by itself; opt.led: so too, but left out in the view from above; opt.glass; opt.uv: corners in a picture; opt.kind: bin of that picture.
   face(points, paint, opt = {}) {
-    const ps = points.map(p => p.isVector3 ? p : V(...p)), a = ps[0], n = V(0, 0, 0);
+    const at = this.place, ps = points.map(p => at ? p.isVector3 ? V(at[0] + at[2] * p.x, p.y, at[1] + at[2] * p.z) : V(at[0] + at[2] * p[0], p[1], at[1] + at[2] * p[2]) : p.isVector3 ? p : V(p[0], p[1], p[2])), a = ps[0], n = V(0, 0, 0);
     for (let i = 1; i + 1 < ps.length && n.lengthSq() < 1e-9; i++) n.crossVectors(ps[i].clone().sub(a), ps[i + 1].clone().sub(a)); n.normalize();
     const tex = isSurface(paint), kind = opt.kind || (opt.led ? 'led' : opt.glow ? 'glow' : opt.glass ? 'glass' : tex ? 'map:' + paint : 'plain'), b = this.bin(kind), c = color(tex ? opt.tint || '#ffffff' : paint), size = tex ? repeat(paint) : 1;
     const uv = p => { if (Math.abs(n.y) > 0.8) return paint === 'herringbone' ? [(p.x + p.z) * 0.7071 / size, (p.x - p.z) * 0.7071 / size] : [p.x / size, -p.z / size]; const along = (Math.abs(n.x) > Math.abs(n.z) ? p.z : p.x) / size; return /[wW]ood$/.test(paint) && paint !== 'paleWood' ? [p.y / size, along] : [along, p.y / size]; };
-    for (let i = 1; i + 1 < ps.length; i++) for (const j of [0, i, i + 1]) { const p = ps[j]; b.p.push(p.x, p.y, p.z); b.n.push(n.x, n.y, n.z); b.c.push(...c); b.u.push(...(opt.uv ? opt.uv[j] : uv(p))); }
+    const first = b.p.length / 3; for (let j = 0; j < ps.length; j++) { const p = ps[j]; b.p.push(p.x, p.y, p.z); b.n.push(n.x, n.y, n.z, 0); b.c.push(c[0], c[1], c[2], 1); const t = opt.uv ? opt.uv[j] : uv(p); b.u.push(t[0], t[1]); }
+    for (let i = 1; i + 1 < ps.length; i++) b.i.push(first, first + i, first + i + 1);
   }
   up(x0, z0, x1, z1, y, paint, o) { this.face([[x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]], paint, o); }
   down(x0, z0, x1, z1, y, paint, o) { this.face([[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]], paint, o); }
@@ -37,12 +40,13 @@ export class Builder {
   // A lamp in a ceiling, seen from below only.
   lamp(x, z, y, r = 0.09) { this.face(Array.from({ length: 10 }, (_, i) => [x + Math.cos(i * 0.6283) * r, y, z + Math.sin(i * 0.6283) * r]), '#fffaf0', { glow: true }); }
   // Soft darkening: strength at the first edge, nothing at the other one.
-  shade(p, q, r, s, k = 0.3) { const b = this.bin('shade'); for (const [v, a] of [[p, k], [q, k], [r, 0], [p, k], [r, 0], [s, 0]]) { b.p.push(...v); b.n.push(0, 1, 0); b.c.push(0.05, 0.05, 0.08, a); b.u.push(0, 0); } }
+  shade(p, q, r, s, k = 0.3) { const b = this.bin('shade'), at = this.place; if (at) [p, q, r, s] = [p, q, r, s].map(v => [at[0] + at[2] * v[0], v[1], at[1] + at[2] * v[2]]); const first = b.p.length / 3; b.i.push(first, first + 1, first + 2, first, first + 2, first + 3); for (const [v, a] of [[p, k], [q, k], [r, 0], [s, 0]]) { b.p.push(...v); b.n.push(0, 1, 0, 0); b.c.push(0.05, 0.05, 0.08, a); b.u.push(0, 0); } }
   finish(pictures = {}) {
     const g = new THREE.Group();
     for (const [key, b] of this.bins) {
       const [kind, guess] = key.split('|'), geo = new THREE.BufferGeometry(), shade = kind === 'shade';
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(b.c, shade ? 4 : 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2));
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); geo.setIndex(b.i); // Corners are shared and small numbers are kept small: about half the memory on a phone.
+      geo.setAttribute('normal', new THREE.BufferAttribute(small(Int8Array, b.n, 127), 4, true)); geo.setAttribute('color', new THREE.BufferAttribute(small(Uint16Array, b.c, 65535), 4, true)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2));
       const map = kind.startsWith('map:') ? surface(kind.slice(4)) : pictures[kind];
       const m = kind === 'glow' || kind === 'led' ? new THREE.MeshBasicMaterial({ vertexColors: true }) : shade ? new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, side: THREE.DoubleSide })
         : kind === 'glass' ? new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide })

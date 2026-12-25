@@ -31,6 +31,7 @@ export const LOOKS = {
 // name, title, size { w, d }, floors { 1: [parts], ... }, links, about [[heading, text], ...],
 // and if wanted: words [photographed, not photographed], pane (paint of the windows), sky (what lies behind clear glass), named (rooms without a number are listed too), extra(floor).
 // A part has any of: rooms, walls, fire, sights, looks, surfaces, detail(floor).
+// place(part, x, z, turned) puts a part that has its own corner at 0, 0 somewhere else; turned: by half a turn, so that its corner is the far one.
 // rooms: [code, look, x0, z0, x1, z1, name, seen]. Where rooms overlap, the first one wins. seen: photographed.
 // walls: [x0, z0, x1, z1, doors, kind]. Doors: [where along the wall, width, kind, code or name of the room whose sign it carries].
 // Door kinds: wood, grey, slit (wood with a glass slit), office (black frame), frameless, glazed (wood and glass), out (to the outside, shut), gap.
@@ -45,6 +46,16 @@ export async function load(id) {
   for (const part of FLOORS.flatMap(n => PLAN.floors[n])) { Object.assign(LOOKS, part.looks); addSurfaces(part.surfaces); }
 }
 export const detail = (n, floor) => { for (const part of PLAN.floors[n]) part.detail?.(floor); };
+export function place(part, ox, oz, turned) {
+  const k = turned ? -1 : 1, X = x => ox + k * x, Z = z => oz + k * z, area = (x0, z0, x1, z1) => turned ? [X(x1), Z(z1), X(x0), Z(z0)] : [X(x0), Z(z0), X(x1), Z(z1)];
+  return {
+    ...part,
+    rooms: part.rooms?.map(([code, look, x0, z0, x1, z1, ...more]) => [code, look, ...area(x0, z0, x1, z1), ...more]),
+    walls: part.walls?.map(([x0, z0, x1, z1, doors = [], ...more]) => [...area(x0, z0, x1, z1), doors.map(([at, ...d]) => [z0 === z1 ? X(at) : Z(at), ...d]), ...more]),
+    fire: part.fire?.map(([x, z]) => [X(x), Z(z)]), sights: part.sights?.map(([name, f, x, z, tx, tz]) => [name, f, X(x), Z(z), X(tx), Z(tz)]),
+    detail(f) { const from = f.raised.length; f.b.place = f.place = [ox, oz, k]; part.detail?.(f); f.b.place = f.place = null; for (const r of f.raised.slice(from)) r.splice(0, 4, ...area(...r)); },
+  };
+}
 
 export const roomAt = (floor, x, z) => ROOMS[floor].find(r => x >= r[2] && x <= r[4] && z >= r[3] && z <= r[5]);
 // How doors and lists call a room: by its number, or else by its name.

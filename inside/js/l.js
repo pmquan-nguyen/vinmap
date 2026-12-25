@@ -3,7 +3,7 @@ import * as flat from './l-flat.js';
 import * as stepped from './l-stepped.js';
 
 export default {
-  name: 'Phòng học VinUni', title: 'Phòng học VinUni', size: { w: 60, d: 36 }, glass: 3, pane: '#dfe8ec', named: true,
+  name: 'Phòng học VinUni', title: 'Phòng học VinUni', size: { w: 45.6, d: 30 }, glass: 3, pane: '#dfe8ec', named: true,
   floors: { 1: [flat.floor1, stepped.floor1] }, links: [],
   words: ['Dựng theo ảnh, vị trí phỏng đoán', 'Phỏng đoán, chưa có ảnh'],
   about: [
