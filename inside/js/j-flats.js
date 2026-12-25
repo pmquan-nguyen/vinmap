@@ -8,7 +8,7 @@ const WOOD = 'doorWood', OAK = '#c89a66', WHITE = '#f4f3ef', NAVY = '#27386e', B
 const H = 3;
 
 // A frame at (x, z) turned by a: u goes to the right, v forward, the way somebody facing a looks (a = 0 is +z).
-function at(f, x, z, a) {
+export function at(f, x, z, a) {
   const s = Math.sin(a), c = Math.cos(a), p = (u, v) => [x + u * c + v * s, z - u * s + v * c];
   return {
     p,
@@ -34,7 +34,7 @@ function bed(f, x, z, a) {
   pillow(f, F, 0, 0.48, 0.7); F.block(-0.53, -1.02, 0.53, 1.08);
 }
 // A bunk bed with timber ends, steel rails and a ladder on the side -u.
-function bunk(f, x, z, a) {
+export function bunk(f, x, z, a) {
   const F = at(f, x, z, a);
   for (const v of [-1.04, 1.04]) F.box(0, 0, v, 1.02, v > 0 ? 1.98 : 1.86, 0.05, WOOD);
   for (const y of [0.2, 1.36]) { F.box(0, y, 0, 1.02, 0.18, 2.04, WOOD); F.box(0, y + 0.18, 0, 0.94, 0.14, 1.96, NAVY); pillow(f, F, 0, y + 0.32, 0.72); }
@@ -45,14 +45,14 @@ function bunk(f, x, z, a) {
   F.block(-0.58, -1.07, 0.52, 1.07);
 }
 // A desk against the wall at +v, with a black mesh chair.
-function desk(f, x, z, a, w = 1.2) {
+export function desk(f, x, z, a, w = 1.2) {
   const F = at(f, x, z, a);
   F.box(0, 0.72, 0, w, 0.04, 0.58, WOOD); for (const s of [-1, 1]) F.box(s * (w / 2 - 0.02), 0, 0, 0.04, 0.72, 0.56, WOOD);
   F.box(0, 0.34, 0.27, w - 0.08, 0.3, 0.02, WOOD); F.block(-w / 2, -0.29, w / 2, 0.29);
   const c = F.p(0, -0.46); chair(f, c[0], c[1], a, DARK);
 }
 // Timber shelves with a few white doors, hung on the wall at +v.
-function shelves(f, x, z, a, w = 1.2, y = 1.35, h = 1.35) {
+export function shelves(f, x, z, a, w = 1.2, y = 1.35, h = 1.35) {
   const F = at(f, x, z, a), rows = 3, cols = Math.max(2, Math.round(w / 0.5)), cw = w / cols, rh = h / rows;
   F.box(0, y, 0.14, w, h, 0.02, '#a97e52');
   for (let j = 0; j <= rows; j++) F.box(0, y + j * rh - 0.015, 0, w, 0.03, 0.3, WOOD);
@@ -60,27 +60,27 @@ function shelves(f, x, z, a, w = 1.2, y = 1.35, h = 1.35) {
   for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) if ((i + j * 2) % 3 === 0) F.box(-w / 2 + (i + 0.5) * cw, y + j * rh + 0.015, -0.14, cw - 0.04, rh - 0.04, 0.03, WHITE);
 }
 // White wardrobe with a timber frame and band; its front is at -v.
-function wardrobe(f, x, z, a, w = 1.2) {
+export function wardrobe(f, x, z, a, w = 1.2) {
   const F = at(f, x, z, a), n = Math.max(2, Math.round(w / 0.6));
   F.box(0, 0, 0, w, 2.7, 0.55, WOOD);
   for (let i = 0; i < n; i++) { const u = -w / 2 + (i + 0.5) * w / n; F.box(u, 0.08, -0.285, w / n - 0.04, 0.66, 0.02, WHITE); F.box(u, 0.98, -0.285, w / n - 0.04, 1.22, 0.02, WHITE); F.box(u, 2.24, -0.285, w / n - 0.04, 0.42, 0.02, WHITE); }
   F.block(-w / 2, -0.3, w / 2, 0.28);
 }
 // Air conditioner on the wall at +v.
-function aircon(f, x, z, a) { const F = at(f, x, z, a); F.box(0, 2.45, -0.1, 0.95, 0.3, 0.22, WHITE); F.box(0, 2.45, -0.215, 0.82, 0.035, 0.01, DARK); }
+export function aircon(f, x, z, a) { const F = at(f, x, z, a); F.box(0, 2.45, -0.1, 0.95, 0.3, 0.22, WHITE); F.box(0, 2.45, -0.215, 0.82, 0.035, 0.01, DARK); }
 // Curtain folds between two points.
-function curtain(f, x0, z0, x1, z1, paint, y1 = 2.75, deep = 0.06) {
+export function curtain(f, x0, z0, x1, z1, paint, y1 = 2.75, deep = 0.06) {
   const n = 6, l = Math.hypot(x1 - x0, z1 - z0), nx = -(z1 - z0) / l * deep, nz = (x1 - x0) / l * deep;
   const P = i => { const s = i % 2 ? 1 : -1, t = i / n; return [x0 + (x1 - x0) * t + nx * s, z0 + (z1 - z0) * t + nz * s]; };
   for (let i = 0; i < n; i++) { const p = P(i), q = P(i + 1), face = [[p[0], 0.04, p[1]], [q[0], 0.04, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]]]; f.b.face(face, paint); f.b.face([...face].reverse(), paint); }
 }
 // Black-framed window and curtains on a wall across x at z = c, seen from the side -z.
-function window_(f, x0, x1, c, y0 = 0.9) {
+export function window_(f, x0, x1, c, y0 = 0.9) {
   pane(f, x1, c - 0.085, x0, c - 0.085, y0, 2.7, { cols: 2, rows: 2 });
   curtain(f, x0 - 0.3, c - 0.2, x0 + 0.1, c - 0.2, '#a08d76'); curtain(f, x1 - 0.1, c - 0.2, x1 + 0.3, c - 0.2, '#a08d76');
 }
 // The tall balcony door's surroundings: panes beside and above the gap of 1.3 m around x, curtains, and the balcony outside.
-function balcony(f, x, c, x0, x1, deep) {
+export function balcony(f, x, c, x0, x1, deep) {
   for (const [p, q] of [[x - 1.15, x - 0.7], [x + 0.7, x + 1.15]]) pane(f, q, c - 0.085, p, c - 0.085, 0.05, 2.75, { cols: 1, rows: 2 });
   pane(f, x + 0.65, c - 0.085, x - 0.65, c - 0.085, 2.3, 2.75, { cols: 2, rows: 1 });
   curtain(f, x - 1.6, c - 0.2, x - 1.15, c - 0.2, '#a08d76'); curtain(f, x + 1.15, c - 0.2, x + 1.6, c - 0.2, '#a08d76');
@@ -91,7 +91,7 @@ function balcony(f, x, c, x0, x1, deep) {
   // The slanting black bars of the balustrade.
   for (let p = x0 + 0.15; p + 0.7 < x1; p += 0.7) { f.b.bar([p, 0.08, z], [p + 0.7, 1, z], 0.03, DARK); f.b.bar([p, 1, z], [p + 0.7, 0.08, z], 0.03, DARK); }
 }
-function lamps(f, x0, z0, x1, z1) { const nx = Math.max(1, Math.round((x1 - x0) / 2.2)), nz = Math.max(1, Math.round((z1 - z0) / 2.2)); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) f.b.lamp(x0 + (i + 0.5) * (x1 - x0) / nx, z0 + (j + 0.5) * (z1 - z0) / nz, H - 0.015); }
+export function lamps(f, x0, z0, x1, z1) { const nx = Math.max(1, Math.round((x1 - x0) / 2.2)), nz = Math.max(1, Math.round((z1 - z0) / 2.2)); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) f.b.lamp(x0 + (i + 0.5) * (x1 - x0) / nx, z0 + (j + 0.5) * (z1 - z0) / nz, H - 0.015); }
 
 function guest(f) {
   const { b } = f;
@@ -193,7 +193,7 @@ export const floor2 = {
   ],
   walls: [
     // Along the corridor.
-    [0, 0, 25.4, 0], [0, 0, 0, 2.2], 
+    [0, 0, 25.4, 0], [0, 0, 0, 2.2, [[1.1, 1.8, 'gap']]],
     [0, 2.2, 25.4, 2.2, [[6.2, 1.1, 'wood', 'Căn 8 giường · Phòng chung và bếp'], [14.9, 1, 'wood', 'Phòng 2 giường'], [19.4, 1, 'wood', 'Căn khách · Phòng khách']]],
     // The flat for eight.
     [0, 2.2, 0, 11.2], [12.4, 2.2, 12.4, 11.2],
