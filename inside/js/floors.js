@@ -23,7 +23,7 @@ export class Floor {
   rooms() {
     const { b, n } = this, list = ROOMS[n], named = new Set();
     // Cut the floor into the cells between all room edges, so that overlapping rooms need no special care.
-    const xs = [...new Set(list.flatMap(r => [r[2], r[4]]))].sort((p, q) => p - q), zs = [...new Set(list.flatMap(r => [r[3], r[5]]))].sort((p, q) => p - q);
+    const xs = [...new Set([0, SIZE.w, ...list.flatMap(r => [r[2], r[4]])])].sort((p, q) => p - q), zs = [...new Set([0, SIZE.d, ...list.flatMap(r => [r[3], r[5]])])].sort((p, q) => p - q);
     for (let j = 0; j + 1 < zs.length; j++) for (let i = 0; i + 1 < xs.length;) {
       const r = roomAt(n, (xs[i] + xs[i + 1]) / 2, (zs[j] + zs[j + 1]) / 2); let k = i + 1; while (r && k + 1 < xs.length && roomAt(n, (xs[k] + xs[k + 1]) / 2, (zs[j] + zs[j + 1]) / 2) === r) k++;
       if (r) { const L = LOOKS[r[1]]; this.maybe(!r[7], () => { if (L.floor !== 'none') b.up(xs[i], zs[j], xs[k], zs[j + 1], 0, L.floor); if (L.ceil !== 'none') b.down(xs[i], zs[j], xs[k], zs[j + 1], L.h, L.ceil); }); } else this.block(xs[i], zs[j], xs[k], zs[j + 1]);
