@@ -22,15 +22,14 @@ export async function loadRegion(config, id, names) {
 }
 
 export async function loadMap(onProgress = () => {}) {
-  const config = await json('data/config.json');
   let done = 0;
   const get = name => json(`data/${name}.json`).catch(e => {
     if (name === 'roads' || name === 'buildings') throw e;
     console.warn('Map file missing:', e.message);
     return { features: [] };
   }).then(d => { onProgress(++done / 5); return d; });
-  const [roads, buildings, areas, places, landmarks] = await Promise.all(['roads', 'buildings', 'areas', 'places', 'landmarks'].map(get));
-  const sizes = await json('data/shops.json').catch(() => ({}));
+  // All at once: on a phone every round trip counts.
+  const [config, sizes, roads, buildings, areas, places, landmarks] = await Promise.all([json('data/config.json'), json('data/shops.json').catch(() => ({})), ...['roads', 'buildings', 'areas', 'places', 'landmarks'].map(get)]);
   setOrigin(...config.origin);
   return Object.assign(read(config, { roads, buildings, areas, places, landmarks }), { sizes });
 }

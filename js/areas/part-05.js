@@ -26,6 +26,8 @@ export default {
     { name: 'senique', at: [105.95055, 21.00130], distance: 430, look: 40, tilt: 0.9, night: true },
     { name: 'sites', at: [105.94690, 21.00190], distance: 520, look: 20, tilt: 0.8 },
     { name: 'plaza', at: [105.94745, 21.00093], distance: 150, look: 30, tilt: 0.7 },
+    { name: 'zen-shops', at: [105.94283, 21.00136], distance: 120, look: 0, tilt: 1.1 },
+    { name: 'zen-row', at: [105.94338, 21.00185], distance: 40, look: 234, tilt: 1.15, night: true },
     { name: 'street-zenpark', at: [105.94279, 20.99982], street: true, look: 330 },
     { name: 'street-senique', at: [105.94945, 21.00132], street: true, look: 110 },
     { name: 'street-pavilion', at: [105.94560, 21.00130], street: true, look: 40 },
@@ -99,6 +101,36 @@ export default {
       }
       white.add('far', 'frame'); amber.add('near', 'amber');
     }
+    // The shop row at street level (from a photo of one Zenpark frontage): mustard posts carried down to the pavement and slatted
+    // canopies at two alternating heights, only where a wall faces a road. Which walls carry them is a guess.
+    const facing = s => s.l >= 9 && a.roadNear({ x: s.p.x + s.dx * s.l / 2 + s.nx * 3, z: s.p.z + s.dz * s.l / 2 + s.nz * 3 }, 17);
+    const fronts = [];
+    // Nothing of the row may reach over a carriageway.
+    const clear = (s, u, out) => { const r = a.roadNear({ x: s.p.x + s.dx * u + s.nx * out, z: s.p.z + s.dz * u + s.nz * out }, 9); return !r || r.road.walkOnly || r.road.tunnel || r.d > (r.road.width || 6) / 2 + 0.3; };
+    for (const id of ZENPARK) for (const b of a.building(id)) {
+      if (b.base > 0.5) continue;
+      const post = face(), slats = face();
+      for (const s of walls(b.outer)) {
+        if (!facing(s)) continue;
+        const wide = Math.max(1, Math.round(s.l / 14) | 1), step = s.l / wide;
+        for (let i = 0; i <= wide; i++) { const u = Math.min(s.l - 0.35, Math.max(0.35, step * i)); if ([u - 0.35, u, u + 0.35].every(v => clear(s, v, 0.7))) post.strip(s, u - 0.35, u + 0.35, 0, 5.2, 0.7, 's'); }
+        for (let i = 0; i < wide; i++) {
+          const u0 = step * i + 0.8, u1 = step * (i + 1) - 0.8, y = i % 2 ? 3.95 : 3.55;
+          if (!Array.from({ length: 9 }, (_, k) => u0 + (u1 - u0) * k / 8).every(u => clear(s, u, 1.7))) continue;
+          post.strip(s, u0, u1, y, y + 0.3, 1.7, 'tbs');
+          for (let u = u0 + 0.5; u < u1 - 0.3; u += 1.7) slats.strip(s, u, u + 0.16, y, y + 0.3, 1.72);
+        }
+        fronts.push(s);
+      }
+      post.add('near', 'amber'); slats.add('near', 'timber');
+    }
+    // The curved row of yellow posts by the planting, bowed towards the road, on the longest front with room for it.
+    const row = f => Array.from({ length: 30 }, (_, i) => {
+      const t = i / 29, u = f.l / 2 + (t - 0.5) * Math.min(18, f.l), out = 2.1 + 0.9 * Math.sin(t * Math.PI);
+      return { u, out, x: f.p.x + f.dx * u + f.nx * out, z: f.p.z + f.dz * u + f.nz * out };
+    });
+    const fit = fronts.sort((p, q) => q.l - p.l).find(f => row(f).every(q => clear(f, q.u, q.out + 0.2)));
+    if (fit) { for (const q of row(fit)) a.near(new T.BoxGeometry(0.2, 1.1, 0.2), 'amber', { x: q.x, z: q.z, y: 0.55 }); }
 
     // ---- Japanese garden, in the arms of R1.02, looking out between R1.02 and R1.01.
     // A stray building outline lies across the tennis court; the court is the surveyed one.

@@ -40,7 +40,7 @@ async function start() {
   catch (e) { console.error(e); return fail('loadFail'); }
   await Promise.race([document.fonts.load('800 40px "Be Vietnam Pro"'), new Promise(r => setTimeout(r, 1500))]).catch(() => {});
 
-  const world = new World(map), scene = world.scene;
+  let built = 0; const world = await new World(map).build(() => { $('bar').value = 0.8 + Math.min(0.19, ++built * 0.015); return new Promise(r => setTimeout(r)); }), scene = world.scene;
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 9000); scene.add(camera);
   renderer.localClippingEnabled = true; renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false;
   // Sharp when the map rests, a little softer while it moves, which keeps the movement smooth.
@@ -719,7 +719,7 @@ async function start() {
     if (s.dest) sign.text(titleOf(s.dest), metres(nav.running ? nav.left + nav.route.lastLeg : nav.route ? nav.route.length + nav.route.lastLeg : dist(nav.pos, s.dest)));
     cameraFrame(dt, now); shopFrame(now); lookAhead(now);
     if (world.shadowDirty) { renderer.shadowMap.needsUpdate = true; world.shadowDirty = false; }
-    renderer.render(scene, camera); paintLegend();
+    world.cull(camera); renderer.render(scene, camera); paintLegend();
     const clearBoxes = [];
     if (s.dest) { const v = sign.sprite.getWorldPosition(new THREE.Vector3()).project(camera), w = sign.sprite.scale.x / (2 * Math.tan(camera.fov / 2 * RAD) * camera.position.distanceTo(sign.g.position)) * H; if (v.z < 1) { const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H; clearBoxes.push([x - w / 2, y - w * 0.375, x + w / 2, y]); } }
     labels.live = p => venues.shown(p); labels.update(camera, W, H, s.view === 'above', s.dest, clearBoxes, now, view.at.d);

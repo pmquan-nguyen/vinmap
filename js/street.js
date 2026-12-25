@@ -31,7 +31,7 @@ export function drawCourts(world, lay) {
 }
 // Turn any triangle that faces the ground.
 function faceUp(t) {
-  const p = t.pos;
+  const p = t.pos.all;
   for (let i = 0; i < p.length; i += 9) {
     const up = (p[i + 5] - p[i + 2]) * (p[i + 6] - p[i]) - (p[i + 3] - p[i]) * (p[i + 8] - p[i + 2]);
     if (up < 0) for (let k = 0; k < 3; k++) [p[i + 3 + k], p[i + 6 + k]] = [p[i + 6 + k], p[i + 3 + k]];

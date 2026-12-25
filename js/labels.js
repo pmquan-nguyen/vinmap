@@ -4,7 +4,7 @@ import { nameOf, useOf, t } from './i18n.js';
 
 const P = {
   cafe: 'M5 9h11v5a5 5 0 01-5 5h-1a5 5 0 01-5-5zM16 10h1.5a2.5 2.5 0 010 5H16M8 3v2.5M12 3v2.5', bubble_tea: 'M7 8h10l-1.4 13H8.4zM5.5 8h13M12 8l2-6M10.5 17h.01M13.5 17h.01M12 14h.01',
-  bakery: 'M4 13a4 4 0 013-6h10a4 4 0 013 6l-1 6H5zM9 11l-1 4M15 11l1 4M12 11v4', convenience: 'M5 9h14l-1 12H6zM9 9V7a3 3 0 016 0v2', bar: 'M5 4h14l-7 8zM12 12v8M8 20h8',
+  bakery: 'M4 13a4 4 0 013-6h10a4 4 0 013 6l-1 6H5zM9 11l-1 4M15 11l1 4M12 11v4', convenience: 'M5 9h14l-1 12H6zM9 9V7a3 3 0 016 0v2', pharmacy: 'M9 4h6v5h5v6h-5v5H9v-5H4V9h5z', bar: 'M5 4h14l-7 8zM12 12v8M8 20h8',
   restaurant: 'M3 11h18a9 9 0 01-5 8H8a9 9 0 01-5-8zM8 7l1-3M12 7l1-3M16 7l1-3', point: 'M12 21s-7-6.5-7-11.5a7 7 0 0114 0c0 5-7 11.5-7 11.5zM12 7v5M9.5 9.5h5', street: 'M8 3L5 21M16 3l3 18M12 4v3M12 10.5v3M12 17v3', other: 'M4 21V8l8-5 8 5v13M9 21v-6h6v6',
 };
 // A food place shows its model; everything else has a flat symbol.

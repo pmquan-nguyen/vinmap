@@ -1,4 +1,4 @@
-// What each food place sells, for the picture on its pin and in the list.
+// What each place sells, for the picture on its pin and in the list.
 
 // The words a place uses in its own name say most about what it sells, then its cuisine, then its category.
 const NAMES = [
@@ -6,7 +6,7 @@ const NAMES = [
   ['grill', /nướng|bbq|yakiniku|gogi|gyros|xiên/], ['noodle', /phở|bún|ramen|cháo|miến/], ['chicken', /chicken|donchicken|popeyes|kfc|gà/], ['seafood', /hải sản|hải sư|ốc|cua|cá|lươn|làng chài/], ['sushi', /nhật|japan/], ['beer', /beer/],
 ];
 const CUISINES = { hot_pot: 'hotpot', barbecue: 'grill', korean_barbecue: 'grill', seafood: 'seafood', pizza: 'pizza', chicken: 'chicken', vegetarian: 'veggie', japanese: 'sushi', ice_cream: 'icecream' };
-const CATEGORIES = { cafe: 'coffee', bubble_tea: 'boba', bakery: 'cake', convenience: 'store', bar: 'cocktail', canteen: 'tray', fast_food: 'burger', restaurant: 'meal' };
+const CATEGORIES = { cafe: 'coffee', bubble_tea: 'boba', bakery: 'cake', convenience: 'store', pharmacy: 'pharmacy', bar: 'cocktail', canteen: 'tray', fast_food: 'burger', restaurant: 'meal' };
 // Whole words only: "ốc" must not match in "quốc". \b does not know Vietnamese letters.
 const has = (name, re) => new RegExp(`(?<![\\p{L}])(?:${re.source})(?![\\p{L}])`, 'u').test(name);
 

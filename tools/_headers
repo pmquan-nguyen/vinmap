@@ -8,3 +8,6 @@
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Resource-Policy: same-origin
   ! Access-Control-Allow-Origin
+# The names of these files change with their content.
+/chunks/*
+  Cache-Control: public, max-age=31536000, immutable
