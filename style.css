@@ -68,6 +68,7 @@ body[data-mode=preview] #panel { max-height: 72% }
 .modes b { display: block; font-size: 20px } .modes [aria-checked=true] { border-color: var(--blue); color: var(--bluetext) }
 .go { display: grid; grid-template-columns: 1fr max-content; gap: 8px; margin-bottom: 10px } .go button { border-radius: 28px; min-height: 56px; font-weight: 700; padding: 4px 20px; line-height: 1.2 } .go button:disabled, .modes button:disabled { opacity: .45; cursor: default }
 .go { position: sticky; bottom: 0; background: var(--paper); padding-top: 2px } .go .main { background: var(--blue); color: #fff; font-size: 19px } .go .alt { background: var(--tint) }
+.tour { display: grid; place-items: center; min-height: 48px; border-radius: 24px; margin-bottom: 10px; box-shadow: inset 0 0 0 2px var(--line); color: var(--bluetext); font-weight: 700; text-decoration: none }
 #card dl { margin: 12px 0 0; font-size: 14px; display: grid; gap: 4px } #card dl div { display: flex; gap: 8px } #card dt { color: var(--soft); flex: none; width: 84px } #card dd { margin: 0; overflow-wrap: anywhere }
 .note { font-size: 14px; margin: 0 0 8px; padding: 9px 12px; border-radius: 10px; background: light-dark(#fff3c9, #453a14) }
 

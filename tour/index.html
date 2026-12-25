@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Tham quan quán 3D</title>
+<meta name="claude:search" content="Mô hình 3D để tham quan các quán ăn ở Ocean Park 1. Chọn một quán, xoay xem mặt tiền, bước qua cửa vào trong, hoặc nhìn cả quán từ trên xuống. Có buổi tối, ban ngày, và nút tô màu những phần được đoán. Also known as a 3D shop tour, virtual restaurant walkthrough or dollhouse view.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@800&family=Be+Vietnam+Pro:wght@500;600;700;800&family=Charm:wght@700&family=Oswald:wght@700&display=swap&subset=vietnamese">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Mô hình 3D của quán. Kéo để xoay hoặc nhìn quanh."></canvas>
+<header>
+  <div><h1 id="name">Tham quan quán 3D</h1><p id="where">Đang dựng mô hình…</p></div>
+  <button id="about" aria-expanded="false" aria-controls="info">Thật hay đoán?</button>
+</header>
+<section id="info" hidden>
+  <div id="real"><h2>Thấy trong ảnh</h2><p id="seen"></p></div>
+  <h2>Phần đoán</h2><p id="guessed"></p>
+  <button id="marks" aria-pressed="false"><i></i><span>Tô tím phần đoán</span></button>
+  <p id="source">Mô hình tự dựng, không dùng ảnh gốc. Kích thước là ước lượng. Nguồn tham khảo: <a target="_blank" rel="noopener"></a></p>
+</section>
+<p id="tip" role="status"></p>
+<section id="picker" hidden aria-label="Chọn quán">
+  <div><input id="find" type="search" placeholder="Tìm quán" aria-label="Tìm quán" autocomplete="off"><button id="shut">Đóng</button></div>
+  <div id="shops"></div>
+</section>
+<nav id="dock">
+  <div id="modes" role="group" aria-label="Góc nhìn"><button data-mode="front">Mặt tiền</button><button data-mode="inside">Vào quán</button><button data-mode="above">Từ trên</button><button id="time" aria-label="Đổi ban ngày hoặc buổi tối"></button></div>
+  <div id="go"><button id="pick" aria-expanded="false" aria-controls="picker">Chọn quán khác</button><a id="map" href="../">Về bản đồ</a></div>
+</nav>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

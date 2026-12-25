@@ -193,6 +193,9 @@ async function start() {
   }
   function overview() { const r = nav.route; fit([nav.pos, s.dest, ...(r ? r.pts : [])]); }
   function clear() { s.mode = 'browse'; s.dest = null; s.pending = false; sign.g.visible = false; useRoute(null); resize(s.cat === 'all' && !$('search').value ? 'low' : 'mid'); times = null; paint(); }
+  // Places with a 3D model to visit. The tour is a page of its own, so the map loads only this list of ids.
+  let tours = new Set();
+  fetch('tour/ids.json').then(r => r.ok ? r.json() : []).then(ids => { tours = new Set(ids); if (s.mode === 'preview') paint(); }).catch(() => {});
   function paintCard() {
     const p = s.dest, card = $('card'), r = nav.route;
     const head = el('div', 'head'), box = el('div'), x = el('button', 'x'); x.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg>'; x.setAttribute('aria-label', t('close')); x.onclick = clear;
@@ -216,7 +219,9 @@ async function start() {
     if (p.status && p.status !== 'built') more.append(el('p', 'note', t(p.kind === 'construction_site' ? 'site' : 'unfinished')));
     if (p.location_confidence === 'approximate') more.append(el('p', 'note', t('approx') + (p.location_note ? `. ${noteOf(p.location_note)}` : '')));
     more.append(info); if (!gps) more.append(el('p', 'tip', t('holdTip')));
-    card.append(go, more);
+    card.append(go);
+    if (tours.has(p.id)) { const v = el('a', 'tour', t('tour')); v.href = 'tour/index.html#' + encodeURIComponent(p.id); card.append(v); }
+    card.append(more);
   }
 
   // ---------- navigation ----------
@@ -383,6 +388,8 @@ async function start() {
   }
   const home = toWorld(config.home.at);
   paint(); setView('above'); flyTo(home, config.home.distance * (W < H ? 1.35 : 1), config.home.bearing * RAD, 0.95, 0); wake(3000);
+  // Coming back from a visit opens the same place again.
+  const back = map.places.find(p => '#' + encodeURIComponent(p.id) === location.hash); if (back) choose(back);
   if (new URLSearchParams(location.search).has('test')) window.app = { frame, nav, s, map, choose, setView, launch, finish, world, camera, router, flyTo, renderer, view };
   else renderer.setAnimationLoop(n => frame(n));
   frame(performance.now(), true);
