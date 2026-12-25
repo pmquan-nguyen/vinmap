@@ -76,5 +76,12 @@ export class Sound {
   horn(d = 0) { if (this.ready) for (const [t, l] of [[0, 0.11], [0.16, 0.11], [0.32, 0.11], [0.48, 0.65]]) for (const f of [466, 471, 587]) this.tone(this.c.currentTime + d + t, [[0, f * 0.96], [0.03, f], [l, f * (l > 0.5 ? 0.94 : 1)]], 'sawtooth', 0.22, 0.03); }
   drum(d = 0, long = 0.9) { if (this.ready) for (let t = 0; t < long; t += 0.045) this.hiss(this.c.currentTime + d + t, 0.05, 1700, 0.6, 0.5 + 1.1 * t / long); }
   tada(d = 0) { if (this.ready) for (const [t, l, fs] of [[0, 0.14, [392, 494, 587]], [0.17, 0.8, [523, 659, 784]]]) for (const f of fs) this.tone(this.c.currentTime + d + t, [[0, f], [l, f]], 'sawtooth', 0.2, l * 0.5); }
+  // Tyres sliding: a rough squeal that wavers, over a wash of noise.
+  screech(d = 0, long = 1.2) {
+    if (!this.ready) return;
+    const at = this.c.currentTime + d, wave = f => { const p = [[0, f]]; for (let x = 0.09; x < long; x += 0.09) p.push([x, f * (0.9 + Math.random() * 0.22)]); p.push([long, f * 0.7]); return p; };
+    this.tone(at, wave(1050), 'sawtooth', 0.16, 0.15); this.tone(at, wave(1390), 'square', 0.08, 0.15);
+    for (let x = 0; x < long; x += 0.1) this.hiss(at + x, 0.18, 1500 + Math.random() * 900, 1.2, 0.8);
+  }
   bonk() { if (this.ready) { const at = this.c.currentTime; this.tone(at, [[0, 620], [0.13, 210]], 'square', 0.4); this.hiss(at, 0.08, 700, 0.8, 1.6); [311, 294, 277].forEach((f, i) => this.tone(at + 0.25 + i * 0.27, [[0, f], [0.23, f * 0.985]], 'sawtooth', 0.28)); this.tone(at + 1.06, [[0, 262], [0.8, 235]], 'sawtooth', 0.28, 0.4); } }
 }

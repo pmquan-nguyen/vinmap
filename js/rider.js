@@ -2,22 +2,48 @@
 import * as THREE from 'three';
 import { clamp, lerp } from './geo.js';
 
-const LENGTH = { wheelie: 3.6, backflip: 3.9 };
+const LENGTH = { wheelie: 3.6, backflip: 3.9, drift: 3.6 };
 const REAR = { y: 0.27, z: 0.66 };
 // Hips height and depth, then the angles of torso, shoulders, how far the arms open, elbows, thighs and knees.
 const POSE = {
   sit: [0.96, 0.3, -0.45, 1.37, 0.12, 0.2, 1.25, -1.05],
   back: [0.96, 0.32, -0.42, 1.48, 0.12, 0, 1.3, -1.0],
+  slide: [0.93, 0.3, -0.35, 1.3, 0.3, 0.25, 1.15, -0.95],
   stand: [1.71, 0.24, 0, 2.6, 0.55, 0, 0, 0],
   crouch: [1.38, 0.3, -0.55, -0.7, 0.2, 0.2, 1.15, -1.75],
   tuck: [1.6, 0.24, -0.35, 1.1, 0.1, 0.7, 2.0, -2.2],
 };
 const ease = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 
+// Tyre smoke and the marks left on the road. A fixed number of each, used again in turn.
+class Skid {
+  constructor(scene) {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, '#fffc'); g.addColorStop(1, '#fff0'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    const map = new THREE.CanvasTexture(c), geo = new THREE.PlaneGeometry(0.13, 0.62).rotateX(-Math.PI / 2);
+    const pool = (n, make) => Array.from({ length: n }, () => { const o = make(); o.visible = false; o.life = 0; scene.add(o); return o; });
+    this.puffs = pool(26, () => new THREE.Sprite(new THREE.SpriteMaterial({ map, color: 0xe6eaee, transparent: true, depthWrite: false })));
+    this.marks = pool(70, () => new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x11151a, transparent: true, depthWrite: false })));
+    this.i = this.j = 0; this.gap = 0;
+  }
+  lay(x, z, heading, step) {
+    this.gap += step; if (this.gap < 0.45) return; this.gap = 0;
+    const m = this.marks[this.i++ % 70]; m.position.set(x, 0.05, z); m.rotation.y = -heading; m.life = 4;
+    const p = this.puffs[this.j++ % 26]; p.position.set(x, 0.25, z); p.life = 1; p.dx = Math.random() - 0.5; p.dz = Math.random() - 0.5;
+  }
+  clear() { for (const o of [...this.puffs, ...this.marks]) { o.life = 0; o.visible = false; } }
+  update(dt) {
+    for (const m of this.marks) if (m.life > 0) { m.life -= dt; m.visible = m.life > 0; m.material.opacity = Math.min(0.6, m.life * 0.4); }
+    for (const p of this.puffs) if (p.life > 0) { p.life -= dt * 0.9; p.visible = p.life > 0; p.position.x += p.dx * dt; p.position.z += p.dz * dt; p.position.y += dt * 0.9; p.scale.setScalar(0.5 + (1 - p.life) * 2.4); p.material.opacity = p.life * 0.75; }
+  }
+}
+
 export class Rider {
   constructor(scene) {
     this.g = new THREE.Group(); this.g.visible = false; scene.add(this.g);
     this.mix = 0; this.kind = null; this.time = 0;
+    this.first = false;               // see the wheelie and the drift through the rider's own eyes
+    this.lift = this.slide = 0;       // how far the front is up, and how far the bike points away from where it is going
+    this.skid = new Skid(scene);
     const m = (color, emissive = 0) => new THREE.MeshLambertMaterial({ color, emissive });
     const red = m(0xe0322b, 0x2a0604), dark = m(0x20262e), grey = m(0xaab3bd), skin = m(0xe2ac83), shirt = m(0x1667ff, 0x04123a), jeans = m(0x2f4058), white = m(0xf4f6f8), lamp = m(0xfff3c4, 0xb89a4a), tail = m(0xff3b30, 0xa01008);
     const add = (to, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); to.add(o); return o; };
@@ -50,26 +76,36 @@ export class Rider {
     const [y, z, torso, arm, open, elbow, thigh, knee] = POSE[from].map((v, i) => lerp(v, POSE[to][i], ease(k)));
     this.man.position.set(0, y, z); this.torso.rotation.x = torso;
     for (const { a, f, s } of this.arms) { a.rotation.set(arm, 0, s * open); f.rotation.x = elbow; }
-    for (const { a, f } of this.legs) { a.rotation.x = thigh; f.rotation.x = knee; }
+    for (const { a, f } of this.legs) { a.rotation.set(thigh, 0, 0); f.rotation.x = knee; }
   }
 
   get busy() { return this.kind !== null; }
-  start(kind) { if (this.busy) return false; this.kind = kind; this.time = 0; this.side = Math.random() < 0.5 ? 1 : -1; return true; }
-  stop() { this.kind = null; this.mix = 0; this.g.visible = false; }
+  start(kind, steer = 0) { if (this.busy) return false; this.way = steer ? Math.sign(steer) : Math.random() < 0.5 ? 1 : -1; this.kind = kind; this.time = 0; this.side = Math.random() < 0.5 ? 1 : -1; return true; }
+  stop() { this.kind = null; this.mix = this.lift = this.slide = 0; this.g.visible = false; this.skid.clear(); }
   bang() { this.fire = 0.09; }
 
   // Moves everything on. `mix` is 0 in the rider's own view and 1 in the view from outside.
   update(dt, pos, heading, speed, steer) {
     const t = this.time += dt, on = this.busy;
-    this.mix = clamp(this.mix + (on ? dt / 0.4 : -dt / 0.45), 0, 1); this.g.visible = this.mix > 0.02;
+    const outside = on && !(this.first && this.kind !== 'backflip');
+    this.mix = clamp(this.mix + (outside ? dt / 0.4 : -dt / 0.45), 0, 1); this.g.visible = this.mix > 0.02;
+    this.lift = this.kind === 'wheelie' ? ease((t - 0.35) / 0.5) * (1 - ease((t - 2.65) / 0.4)) * (0.82 + 0.07 * Math.sin(t * 7)) : 0;
+    // One slide to each side, with a little shake as the tyre grips and lets go.
+    this.slide = this.kind === 'drift' ? this.way * (ease((t - 0.3) / 0.4) - 2 * ease((t - 1.65) / 0.45) + ease((t - 2.95) / 0.45)) * (0.92 + 0.05 * Math.sin(t * 19)) : 0;
+    const yaw = heading + this.slide;
+    if (Math.abs(this.slide) > 0.25 && speed > 1) this.skid.lay(pos.x - Math.sin(yaw) * REAR.z, pos.z + Math.cos(yaw) * REAR.z, yaw, speed * dt);
+    this.skid.update(dt);
+    if (on && t > LENGTH[this.kind]) this.kind = null;
     if (!this.g.visible) return;
-    this.g.position.set(pos.x, 0, pos.z); this.g.rotation.set(0, -heading, 0); this.bike.rotation.z = -steer * 0.3;
+    this.g.position.set(pos.x, 0, pos.z); this.g.rotation.set(0, -yaw, 0); this.bike.rotation.z = -steer * 0.3 - this.slide * 0.42;
     for (const w of this.wheels) w.rotation.x -= speed * dt / REAR.y;
     this.fire -= dt; this.flame.visible = this.fire > 0; this.flame.scale.setScalar(0.7 + Math.random() * 0.7);
     this.bike.rotation.x = this.man.rotation.x = 0;
     if (this.kind === 'wheelie') {
-      const up = ease((t - 0.35) / 0.5) * (1 - ease((t - 2.65) / 0.4));
-      this.bike.rotation.x = up * (0.82 + 0.07 * Math.sin(t * 7)); this.pose('sit', 'back', up);
+      this.bike.rotation.x = this.lift; this.pose('sit', 'back', this.lift / 0.8);
+    } else if (this.kind === 'drift') {
+      // The inside foot reaches for the ground.
+      this.pose('sit', 'slide', Math.abs(this.slide)); const leg = this.legs[this.slide > 0 ? 1 : 0], k = Math.min(1, Math.abs(this.slide)); leg.a.rotation.set(lerp(1.25, 0.75, k), 0, Math.sign(this.slide) * 0.75 * k); leg.f.rotation.x = lerp(-1.05, -0.15, k);
     } else if (this.kind === 'backflip') {
       const jump = clamp((t - 1.45) / 0.95, 0, 1);
       if (t < 1.15) this.pose('sit', 'stand', (t - 0.35) / 0.7);
@@ -81,7 +117,6 @@ export class Rider {
       else this.pose('stand', 'sit', (t - 3) / 0.55);
       this.man.position.y += 4 * 1.35 * jump * (1 - jump); this.man.rotation.x = Math.PI * 2 * lerp(jump, ease(jump), 0.6);
     } else this.pose('sit', 'sit', 0);
-    if (on && t > LENGTH[this.kind]) this.kind = null;
   }
 
   // Where to watch from: beside and behind, never from inside a building.

@@ -11,7 +11,8 @@ import { Venues, Cutaway } from './venues.js';
 import { Rider } from './rider.js';
 import { Sound } from './sound.js';
 import { Tilt } from './tilt.js';
-import { toWorld, dist, clamp, lerp, angleDiff, heading } from './geo.js';
+import { readPoint } from './find.js';
+import { toLonLat, toWorld, dist, clamp, lerp, angleDiff, heading } from './geo.js';
 import { t, nameOf, noteOf, useOf, metres, plain, lang, setLang, store } from './i18n.js';
 
 const $ = id => document.getElementById(id), body = document.body, RAD = Math.PI / 180;
@@ -54,12 +55,19 @@ async function start() {
   view.addEventListener('tap', () => { if (s.mode === 'browse' && size() === 'mid') resize('low'); });
   view.addEventListener('pick', e => { if (s.mode !== 'nav') choose(e.detail.pick); });
   view.addEventListener('look', ({ detail: { dx, dy } }) => { if (rider.busy) return; s.yaw = clamp(s.yaw - dx * 0.004, -2.6, 2.6); s.pitch = clamp(s.pitch + dy * 0.003, -0.6, 0.9); wake(); });
-  // Holding a finger on the ground moves the start there, unless GPS already gives it.
-  view.addEventListener('hold', ({ detail: p }) => {
-    const b = world.bounds;
-    if (s.mode === 'nav' || nav.source === 'gps' || p.x < b.x0 || p.x > b.x1 || p.z < b.z0 || p.z > b.z1) return;
-    nav.pos = { x: p.x, z: p.z }; s.moved = true; times = null; toast(t('moved')); if (s.dest) plan(); paint();
-  });
+  // Holding a finger on the ground offers that point as the destination. Its card can also make it the start.
+  view.addEventListener('hold', ({ detail: p }) => { if (s.mode !== 'nav' && !outside(p)) choose(pointAt(p)); });
+  // How far a point lies outside the mapped area, or 0.
+  const outside = p => { const b = world.bounds; return Math.hypot(Math.max(b.x0 - p.x, 0, p.x - b.x1), Math.max(b.z0 - p.z, 0, p.z - b.z1)); };
+  // A destination that is no place on the map: named after the building it is in, with what is close by.
+  function pointAt({ x, z }) {
+    const [lon, lat] = toLonLat({ x, z }), b = world.buildingAt({ x, z }), road = world.roadNear({ x, z }, 60)?.road.name, at = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+    return { id: 'point:' + at, category: 'point', x, z, roof: b?.height || 0, name: b?.name || '', name_en: b?.name_en || '', at, near: b?.name ? '' : road || '' };
+  }
+  function startHere() {
+    const p = s.dest, back = s.before;
+    nav.pos = { x: p.x, z: p.z }; s.moved = true; times = null; toast(t('moved')); if (back) choose(back); else clear();
+  }
 
   const flyTo = (target, d, b, tilt = 0.9, ms = 900) => view.fly({ x: target.x, z: target.z, d, b, tilt }, calm.matches ? 0 : ms);
   const bearingNow = () => view.at.b;
@@ -96,9 +104,14 @@ async function start() {
       if (nav.arrived && s.dest && dist(nav.pos, s.dest) > 1) { s.turn = angleDiff(0, (s.turn ?? 0) + angleDiff(nav.heading + (s.turn ?? 0), heading(camera.position, s.dest)) * (1 - Math.exp(-dt * 2))); h += s.turn; } else s.turn = 0;
       const lean = drive ? 0.11 : 0.06;
       camera.position.set(nav.pos.x - Math.sin(nav.heading) * (drive ? 0.6 : 0), eye, nav.pos.z + Math.cos(nav.heading) * (drive ? 0.6 : 0));
-      camera.rotation.set(-lean + s.pitch, -h, drive ? -s.bend * 0.13 : 0, 'YXZ');
       if (drive) {
-        bars.rotation.z = -s.bend * 0.3; rider.update(dt, nav.pos, nav.heading, nav.speed, s.bend); rider.watch(camera, nav.pos, nav.heading, dt, world); bars.visible = rider.mix < 0.05;
+        rider.update(dt, nav.pos, nav.heading, nav.speed, s.bend);
+        // Through the rider's eyes the whole bike comes up, or swings round.
+        camera.position.y += rider.lift * 0.35; h += rider.slide * 0.6;
+      }
+      camera.rotation.set(-lean + s.pitch + (drive ? rider.lift * 0.62 : 0), -h, drive ? -s.bend * 0.13 - rider.slide * 0.2 : 0, 'YXZ');
+      if (drive) {
+        bars.rotation.z = -s.bend * 0.3 + rider.slide * 0.45; bars.position.y = -0.44 + rider.lift * 0.17; rider.watch(camera, nav.pos, nav.heading, dt, world); bars.visible = rider.mix < 0.05;
         const fov = (W < H ? 72 : 62) + clamp((nav.speed - 11) * 0.9, 0, 12) * (1 - rider.mix) - 12 * rider.mix; if (Math.abs(fov - camera.fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix(); }
       }
       camera.near = 0.1; camera.far = 1150;
@@ -149,7 +162,14 @@ async function start() {
     for (const a of map.areas) if (a.name && a.kind === 'water' && !lakes.has(a.id)) { const c = a.outer.reduce((m, p) => ({ x: m.x + p.x / a.outer.length, z: m.z + p.z / a.outer.length }), { x: 0, z: 0 }); items.push({ type: 'water', data: a, ...c, y: 0, rank: 30, far: 3000 }); }
     labels.set(items);
   }
-  const buildings = [];
+  const buildings = [], streets = [];
+  { // One entry for each street name, at the middle of the street.
+    const by = new Map(); for (const r of map.roads) if (r.name) { if (!by.has(r.name)) by.set(r.name, []); by.get(r.name).push(...r.pts); }
+    for (const [name, pts] of by) {
+      const c = pts.reduce((a, p) => ({ x: a.x + p.x / pts.length, z: a.z + p.z / pts.length }), { x: 0, z: 0 }), p = pts.reduce((a, q) => dist(q, c) < dist(a, c) ? q : a);
+      streets.push({ id: 'street:' + name, name: name[0].toUpperCase() + name.slice(1), category: 'street', x: p.x, z: p.z, roof: 0 });
+    }
+  }
   buildLabels();
   const venues = new Venues(world, map.places), cutaway = new Cutaway(world);
   venues.onReady = () => wake();
@@ -162,18 +182,20 @@ async function start() {
     times = new Map(map.places.map((p, i) => [p, r[i]]));
   }
   function paintList() {
-    const q = plain($('search').value.trim()), cats = ['all', ...new Set(map.places.map(p => p.category))];
+    // House and street numbers are written both as 6 and as 06.
+    const tidy = v => plain(v).replace(/(^|[^\d.])0+(?=\d)/g, '$1'), typed = readPoint($('search').value), q = tidy($('search').value.trim()), cats = ['all', ...new Set(map.places.map(p => p.category))];
     if ($('chips').dataset.key !== lang + s.cat) {
       $('chips').dataset.key = lang + s.cat;
       $('chips').replaceChildren(...(map.places.length ? cats : []).map(c => { const b = el('button', '', t(c)); b.setAttribute('aria-pressed', c === s.cat); b.onclick = () => { s.cat = s.cat === c ? 'all' : c; labels.only = s.cat === 'all' ? null : s.cat; resize(s.cat === 'all' ? 'low' : 'mid'); $('rows').scrollTop = 0; paintList(); wake(); }; return b; }));
     }
+    $('nearby').textContent = t(q ? 'results' : 'nearby');
     if (!times) refreshTimes();
     // A word of one or two letters, such as the M in "Tòa M", must match a whole word.
-    const hit = p => { const text = plain([p.name, p.name_en, p.cuisine, p.address, p.inside, p.use_vi, p.use_en, t(p.category)].join(' ')), words = text.split(/[^a-z0-9.]+/); return q.split(/\s+/).every(w => w.length < 3 && !/\d/.test(w) ? words.some(x => x === w) || !w : text.includes(w)); };
+    const hit = p => { const text = tidy([p.name, p.name_en, p.cuisine, p.address, p.inside, p.use_vi, p.use_en, t(p.category)].join(' ')), words = text.split(/[^a-z0-9.]+/); return q.split(/\s+/).every(w => w.length < 3 && !/\d/.test(w) ? words.some(x => x === w) || !w : text.includes(w)); };
     const food = map.places.filter(p => (s.cat === 'all' || p.category === s.cat) && hit(p));
-    const named = p => q && plain(nameOf(p)).includes(q) ? 0 : 1;
+    const named = p => { const n = tidy(nameOf(p)).replace(/^(duong|pho) /, ''); return !q ? 1 : n === q.replace(/^(duong|pho) /, '') ? -1 : n.includes(q) ? 0 : 1; };
     food.sort((a, b) => named(a) - named(b) || (times.get(a) ?? 1e9) - (times.get(b) ?? 1e9));
-    const other = q && s.cat === 'all' ? [...map.landmarks, ...buildings].filter(hit).slice(0, 12) : [];
+    const other = q && s.cat === 'all' ? [...map.landmarks, ...buildings, ...streets].filter(hit).sort((a, b) => named(a) - named(b)).slice(0, 14) : [];
     const found = [...food.slice(0, 80), ...other]; if (q) found.sort((a, b) => named(a) - named(b));
     $('rows').replaceChildren(...found.map(p => {
       const b = document.createElement('button'), box = document.createElement('div'), n = document.createElement('b'), d = document.createElement('small');
@@ -182,8 +204,18 @@ async function start() {
       if (times.get(p) != null) { const e = document.createElement('em'); e.textContent = clock(times.get(p)); b.append(e); }
       b.onclick = () => choose(p); return b;
     }));
+    if (typed) return paintTyped(typed);
     if (!food.length && !other.length) { const e = document.createElement('p'); e.className = 'empty'; e.textContent = t(map.places.length || q ? 'none' : 'noPlaces'); $('rows').append(e); }
   }
+  // Coordinates or a map link in the search box: one row that goes there, or the reason why it can't.
+  function paintTyped(at) {
+    const say = text => { const e = el('p', 'empty', text); $('rows').replaceChildren(e); };
+    if (at.bad) return say(t('badLink'));
+    const w = toWorld([at.lon, at.lat]), far = outside(w); if (far) return say(t('outside', metres(far)));
+    const p = pointAt(w), b = el('button', 'row other'), box = el('div'); b.innerHTML = icon('point');
+    box.append(el('b', '', t('goPoint', nameOf(p) || p.at)), el('small', '', nameOf(p) ? p.at : p.near ? t('nearTo', p.near) : t('point'))); b.append(box); b.onclick = () => choose(p); $('rows').replaceChildren(b);
+  }
+  const titleOf = p => nameOf(p) || t(p.category);
   function plan() {
     s.routes = { motorbike: router('motorbike').route(nav.pos, s.dest), foot: router('foot').route(nav.pos, s.dest) };
     if (!s.routes[s.vehicle]) { const o = s.vehicle === 'foot' ? 'motorbike' : 'foot'; if (s.routes[o]) s.vehicle = o; }
@@ -192,6 +224,7 @@ async function start() {
   function useRoute(r) { nav.setRoute(r); line.set(r); wake(); }
   function choose(p) {
     if (s.mode === 'nav') return;
+    if (p.category === 'point') { if (s.dest && s.dest.category !== 'point') s.before = s.dest; } else s.before = null;
     s.dest = p; s.mode = 'preview'; $('search').blur(); resize('low');
     sign.g.visible = true;
     // Already in front of the shop: stay there, only the card opens.
@@ -200,14 +233,14 @@ async function start() {
     plan(); paint(); if (!here) overview();
   }
   function overview() { const r = nav.route; fit([nav.pos, s.dest, ...(r ? r.pts : [])]); }
-  function clear() { s.mode = 'browse'; s.dest = null; s.pending = false; sign.g.visible = false; useRoute(null); resize(s.cat === 'all' && !$('search').value ? 'low' : 'mid'); times = null; paint(); }
+  function clear() { s.mode = 'browse'; s.dest = s.before = null; s.pending = false; sign.g.visible = false; useRoute(null); resize(s.cat === 'all' && !$('search').value ? 'low' : 'mid'); times = null; paint(); }
   // Places with a 3D model to visit. The tour is a page of its own, so the map loads only this list of ids.
   let tours = new Set();
   fetch('tour/ids.json').then(r => r.ok ? r.json() : []).then(ids => { tours = new Set(ids); if (s.mode === 'preview') paint(); }).catch(() => {});
   function paintCard() {
     const p = s.dest, card = $('card'), r = nav.route;
     const head = el('div', 'head'), box = el('div'), x = el('button', 'x'); x.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg>'; x.setAttribute('aria-label', t('close')); x.onclick = clear;
-    box.append(el('h1', '', nameOf(p)), el('small', '', [useOf(p) || t(p.category), p.cuisine].filter(Boolean).join(', ').replaceAll(';', ', ').replaceAll('_', ' '))); head.append(box, x);
+    box.append(el('h1', '', titleOf(p)), el('small', '', p.at ? [p.at, p.near && t('nearTo', p.near)].filter(Boolean).join(', ') : [useOf(p) || t(p.category), p.cuisine].filter(Boolean).join(', ').replaceAll(';', ', ').replaceAll('_', ' '))); head.append(box, x);
     const modes = el('div', 'modes'); modes.setAttribute('role', 'radiogroup');
     for (const m of ['motorbike', 'foot']) {
       const q = s.routes[m], b = el('button'); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', m === s.vehicle); b.disabled = !q;
@@ -221,6 +254,9 @@ async function start() {
     const info = el('dl'), more = el('div', 'more');
     for (const [k, v] of [['address', p.address], ['floor', p.floor], ['hours', p.opening_hours], ['phone', p.phone]]) if (v) { const d = el('div'); d.append(el('dt', '', t(k)), el('dd', '', v)); info.append(d); }
     card.replaceChildren(head, from, modes);
+    if (p.at && !gps) { const b = el('button', 'fromHere', t('asStart')); b.onclick = startHere; modes.after(b); }
+    if (p.category === 'street') card.append(el('p', 'note', t('midStreet')));
+    if (p.at && r?.lastLeg > 60) card.append(el('p', 'note', t('farRoad', metres(r.lastLeg))));
     if (!r) card.append(el('p', 'note', t('noRoute')));
     else if (r.gate) card.append(el('p', 'note', t('gate')));
     if (p.rough) more.append(el('p', 'note', t('rough')));
@@ -292,13 +328,18 @@ async function start() {
     const ok = await tilt.start(); if (!playing() || nav.arrived) return tilt.stop();
     s.arrows = !ok; nav.rate = 1; nav.setFree(true); toast(ok ? t('tiltOn') : t('tiltNo') + inApp(), ok ? 5000 : 9000); paintTools(); paintRide();
   };
+  function toDrift() { sound.screech(0.3, 1.25); sound.screech(1.7, 1.25); setTimeout(() => { if (nav.running) backfire(5); }, 3000); sound.horn(3.2); }
   function stunt(kind) {
-    if (!playing() || nav.arrived || !rider.start(kind)) return;
+    if (!playing() || nav.arrived || !rider.start(kind, nav.steer)) return;
     sound.open(); s.yaw = s.pitch = 0; paintTools();
     if (kind === 'wheelie') { backfire(5); sound.whistle(true, 0.3); sound.boing(2.95); sound.horn(3.3); }
-    else { sound.drum(0.35, 1.05); sound.whistle(true, 1.42); sound.boing(2.3); sound.tada(2.6); setTimeout(() => { if (nav.running) backfire(4); }, 3500); }
+    else if (kind === 'backflip') { sound.drum(0.35, 1.05); sound.whistle(true, 1.42); sound.boing(2.3); sound.tada(2.6); setTimeout(() => { if (nav.running) backfire(4); }, 3500); }
+    if (kind === 'drift') toDrift();
   }
-  $('wheelie').onclick = () => stunt('wheelie'); $('backflip').onclick = () => stunt('backflip');
+  $('wheelie').onclick = () => stunt('wheelie'); $('backflip').onclick = () => stunt('backflip'); $('drift').onclick = () => stunt('drift');
+  // Also works in the middle of a stunt.
+  rider.first = store.get('eye') === '1';
+  $('eye').onclick = () => { rider.first = !rider.first; store.set('eye', rider.first ? '1' : '0'); paintTools(); };
   // Turning the sound on also lets off a few bangs, so it is clear at once whether it can be heard.
   $('sound').onclick = () => { sound.set(!sound.on || sound.blocked); store.set('sound', sound.on ? '1' : '0'); if (sound.on) { backfire(4); hearing(); } paintTools(); };
   const hearing = () => setTimeout(() => { if (playing() && sound.blocked) toast(t('soundNo') + inApp(), 9000); }, 1200);
@@ -324,8 +365,8 @@ async function start() {
     const act = t(step.kind) + (step.kind !== 'arrive' && step.road ? ' ' + t('onto', step.road) : '');
     $('turn').classList.toggle('here', here);
     $('arrow').firstElementChild.setAttribute('d', ARROWS[here ? 'arrive' : far ? 'straight' : step.kind]);
-    set($('turnDist'), here ? nameOf(s.dest) : metres(gap));
-    set($('turnText'), here ? (r.lastLeg > 8 ? t('walkLast', metres(r.lastLeg)) : t('arrived')) : step.kind === 'arrive' ? nameOf(s.dest) : act);
+    set($('turnDist'), here ? titleOf(s.dest) : metres(gap));
+    set($('turnText'), here ? (r.lastLeg > 8 ? t(s.dest.at || s.dest.category === 'street' ? 'walkPoint' : 'walkLast', metres(r.lastLeg)) : t('arrived')) : step.kind === 'arrive' ? titleOf(s.dest) : act);
     $('turnDist').style.fontSize = here ? '24px' : '';
     set($('speed').firstElementChild, String(Math.round(nav.speed * 3.6)));
     const secs = r.seconds * nav.left / r.length;
@@ -346,15 +387,15 @@ async function start() {
     const on = s.mode === 'nav', above = s.view === 'above';
     $('whole').hidden = !on || above; $('resume').hidden = !on || !above; $('voice').hidden = !on || !window.speechSynthesis;
     const play = playing() && !nav.arrived; $('play').hidden = !play; body.classList.toggle('play', play); $('sound').hidden = !play; $('sound').setAttribute('aria-pressed', sound.on);
-    $('tilt').setAttribute('aria-pressed', nav.free); $('tilt').lastElementChild.textContent = t(s.arrows ? 'wheel' : 'tilt'); $('wheel').hidden = !s.arrows; $('wheelie').disabled = $('backflip').disabled = rider.busy;
+    $('tilt').setAttribute('aria-pressed', nav.free); $('tilt').lastElementChild.textContent = t(s.arrows ? 'wheel' : 'tilt'); $('wheel').hidden = !s.arrows; $('wheelie').disabled = $('backflip').disabled = $('drift').disabled = rider.busy; $('eye').lastElementChild.textContent = t(rider.first ? 'eye1' : 'eye3');
     $('gps').hidden = on; $('gps').setAttribute('aria-pressed', nav.watch != null); $('voice').setAttribute('aria-pressed', s.voice);
   }
   function paint() {
     body.dataset.mode = s.mode; document.documentElement.lang = lang; document.title = t('title');
     $('search').placeholder = t('search'); $('search').setAttribute('aria-label', t('search')); $('lang').textContent = lang === 'vi' ? 'EN' : 'VI'; $('lang').setAttribute('aria-label', t('lang')); $('nearby').textContent = t('nearby');
-    for (const [id, k] of [['back', 'back'], ['grip', 'more'], ['compass', 'compass'], ['colours', 'colours'], ['whole', 'whole'], ['sound', 'sound'], ['goLeft', 'goLeft'], ['goRight', 'goRight']]) { $(id).setAttribute('aria-label', t(k)); $(id).title = t(k); }
+    for (const [id, k] of [['back', 'back'], ['grip', 'more'], ['compass', 'compass'], ['colours', 'colours'], ['whole', 'whole'], ['sound', 'sound'], ['eye', 'eyeTip'], ['goLeft', 'goLeft'], ['goRight', 'goRight']]) { $(id).setAttribute('aria-label', t(k)); $(id).title = t(k); }
     $('gps').setAttribute('aria-label', t(nav.watch != null ? 'gpsStop' : 'gps')); $('gps').title = t('gps'); $('voice').setAttribute('aria-label', t('voice')); $('resume').lastElementChild.textContent = t('resume');
-    for (const id of ['wheelie', 'backflip', 'gas']) $(id).lastElementChild.textContent = t(id);
+    for (const id of ['wheelie', 'backflip', 'drift', 'gas']) $(id).lastElementChild.textContent = t(id);
     $('speed').lastElementChild.textContent = t('kmh'); $('rate').setAttribute('aria-label', t('speed')); $('credit').textContent = config.credit;
     $('legend').firstElementChild.textContent = t('legend'); $('legend').lastElementChild.replaceChildren(...uses.map(u => el('li', 'use ' + u, t(u === 'canteen' ? 'dining' : u))));
     const on = s.mode === 'nav';
@@ -450,7 +491,7 @@ async function start() {
     const dt = Math.min((now - last) / 1000, 0.1); last = now;
     if (!force && !nav.running && nav.source !== 'gps' && now > awake) return;
     playFrame(dt); nav.update(dt);
-    if (s.dest) sign.text(nameOf(s.dest), metres(nav.running ? nav.left + nav.route.lastLeg : nav.route ? nav.route.length + nav.route.lastLeg : dist(nav.pos, s.dest)));
+    if (s.dest) sign.text(titleOf(s.dest), metres(nav.running ? nav.left + nav.route.lastLeg : nav.route ? nav.route.length + nav.route.lastLeg : dist(nav.pos, s.dest)));
     cameraFrame(dt, now); shopFrame(now);
     if (world.shadowDirty) { renderer.shadowMap.needsUpdate = true; world.shadowDirty = false; }
     renderer.render(scene, camera); paintLegend();
