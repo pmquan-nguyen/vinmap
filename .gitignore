@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.wrangler/
+.env*
+.dev.vars
+*.pem
+*.key
+*.p12
+*.zip
+.DS_Store
+# Reference photos and screenshots never belong here: the app draws everything itself.
+*.jpg
+*.jpeg
+*.heic
+*.png

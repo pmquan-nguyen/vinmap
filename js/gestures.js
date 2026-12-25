@@ -84,7 +84,7 @@ export class MapView extends EventTarget {
   down(e) {
     if (e.pointerType === 'mouse' && e.button === 1) return;
     // The first finger of a new touch: forget any finger whose end was never reported.
-    if (e.isPrimary) this.reset();
+    if (e.isPrimary) { this.reset(); this.dragged = false; }
     this.flight = this.glide = null; this.touching = true;
     try { this.el.setPointerCapture(e.pointerId); } catch { /* the finger is already gone */ }
     this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, moved: false, turning: e.button === 2 || e.ctrlKey || e.shiftKey });
@@ -112,7 +112,7 @@ export class MapView extends EventTarget {
     if (!this.above) return this.say('look', { dx, dy });
     if (f.turning) { this.turn(dx * 0.005); this.lean(-dy * 0.004); this.place(); return this.say('change'); }
     const v = this.at, px = v.x, pz = v.z;
-    this.hold(x, y, f.x, f.y);
+    this.hold(x, y, f.x, f.y); this.dragged = true;
     this.trail.push({ t: e.timeStamp, x: v.x - px, z: v.z - pz });
   }
   movePair(f, x, y) {
@@ -166,7 +166,7 @@ export class MapView extends EventTarget {
   wheel(e) {
     e.preventDefault();
     if (!this.above) return;
-    this.flight = this.glide = null;
+    this.flight = this.glide = null; this.dragged = false;
     const by = clamp(e.deltaY * (e.deltaMode === 1 ? 18 : 1), -240, 240) * (e.ctrlKey ? 0.01 : 0.0016);
     this.hold(e.clientX, e.clientY, e.clientX, e.clientY, () => this.zoom(Math.exp(by))); this.say('touch');
   }

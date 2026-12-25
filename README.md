@@ -12,13 +12,22 @@ A 3D street map of Ocean Park 1 (Gia Lâm, Hà Nội), including VinUniversity, 
 
 ## Run it
 
-There is no build step.
+No build step is needed to work on it.
 
 ```
 python3 -m http.server 8000
 ```
 
 Then open http://localhost:8000. Browsers give a page the GPS position only on `localhost` or over HTTPS, so phones need the hosted version.
+
+## Publish it
+
+`npm ci && npm run build` writes the public site to `dist/`: only the files the pages load, with the code bundled and minified and no source maps. The host (Cloudflare Pages) runs `npm run build` on every push to `main` and serves `dist`.
+
+- `tools/build.mjs` lists what goes public. A new top-level folder that the site loads has to be added there. It stops on photos, archives, keys and local paths.
+- `tools/_headers` holds the security headers. A new outside host, such as another font or map service, has to be allowed in its `Content-Security-Policy`.
+- `?test` opens the app's insides to test scripts on `localhost` only.
+- Whatever a browser loads can be saved by its visitor. Never put a password, a private key or a private place in this repository.
 
 ## Files
 
@@ -65,6 +74,7 @@ These run only on Cloudflare Pages, which picks up `functions/` by itself. There
 
 ## What to know about the data
 
+- The map data stays under the ODbL even when the repository is private: keep the credit on the map, `data/LICENSE.txt`, and the plain, readable `data/*.json` on the public site.
 - © OpenStreetMap contributors ([ODbL](https://www.openstreetmap.org/copyright)), Overture Maps Foundation. Nothing is copied from Google Maps or Apple Maps.
 - The model at a food place follows the words in its name, then its cuisine, then its category. Places that say none of these get a covered dish. Pins stand at the edge of the nearest street, not at the shop door.
 - Most building heights and all road widths are estimates. Building colours are assumptions.
@@ -77,3 +87,9 @@ These run only on Cloudflare Pages, which picks up `functions/` by itself. There
 - The routing uses a private campus gate only when a trip starts or ends behind it. Whether riders may enter is up to campus security.
 - Trees are left out on purpose, in the scene and in `tools/prepare_data.py`.
 - Turn restrictions, traffic lights and live traffic are not in the data.
+
+## Detailed areas
+
+`js/areas/part-01.js` to `part-10.js` add recognisable detail to ten parts of the development. `js/areas.js` gives each part its
+helpers and merges the result into the shared meshes: big shapes are always drawn, fine detail only near the camera. A part
+that fails is left out and the plain map stays. The ground is one mesh in painting order, drawn after the buildings.

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { readWish, rank, scrub, cleanWish, emptyWish, says, trustOf } from '../js/ask.js';
+import { readWish, rank, scrub, cleanWish, emptyWish, says, trustOf, sourceOf } from '../js/ask.js';
 import { onRequestPost as askApi } from '../functions/api/ask.js';
 import { onRequestPost as reportApi } from '../functions/api/report.js';
 
@@ -33,7 +33,7 @@ test('an AI answer cannot bring in anything else', () => {
   const w = cleanWish({ dishes: ['phở', 5, {}], kinds: ['noodle', 'made-up'], cuisines: 'x', near: 3, open: 'yes', shops: ['Quán Bịa'] });
   assert.deepEqual(w, { ...emptyWish(), dishes: ['phở'], kinds: ['noodle'] }); assert.equal(cleanWish([]), null); assert.equal(cleanWish('x'), null);
 });
-test('every shop has a trust level', () => { for (const p of places) assert.ok(['good', 'fair', 'low'].includes(trustOf(p))); });
+test('every shop has a named source and a trust level', () => { for (const p of places) assert.notEqual(sourceOf(p), 'other', p.id); for (const p of places) assert.ok(['good', 'fair', 'low'].includes(trustOf(p))); });
 
 const post = (path, body, headers = {}) => new Request('https://map.test/api/' + path, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json', Origin: 'https://map.test', ...headers } });
 test('api/ask sends no position and passes on only the wish', async () => {

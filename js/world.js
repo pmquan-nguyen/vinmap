@@ -5,6 +5,7 @@ import { Bucket, TILE, vert, flatPolygon, ribbon } from './shapes.js';
 import { buildBuildings } from './buildings.js';
 import { drawCourts, buildStreet } from './street.js';
 import { placeVenues } from './venues.js';
+import { buildAreas, NEAR } from './areas.js';
 
 // One filtered look at the shadow map instead of five. The edges stay smooth and phones draw much faster.
 THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace(/float radius = shadowRadius \* texelSize\.x;\s*float phi =[^;]*;\s*shadow = \([\s\S]*?\) \* 0\.2;/, 'shadow = texture( shadowMap, vec3( shadowCoord.xy, shadowCoord.z ) );');
@@ -40,9 +41,10 @@ const packed = a => { const o = new Int16Array(a.length); for (let i = 0; i < o.
 export class World {
   constructor(map) {
     this.map = map; this.scene = new THREE.Scene();
-    this.slots = new Map(); this.painted = []; this.customColors = new Map();
+    this.slots = new Map(); this.painted = []; this.customColors = new Map(); this.customNight = new Map();
     this.index();
     placeVenues(this, map.places, map.sizes);
+    buildAreas(this);
     this.solidMats = [];
     this.buildSky(); this.buildGround(); buildBuildings(this); buildStreet(this);
     this.setNight(false);
@@ -112,11 +114,16 @@ export class World {
       g.setAttribute('uv', new THREE.Float32BufferAttribute(t.uv, 2));
       g.setAttribute('color', new THREE.BufferAttribute(new Uint16Array(t.pos.length), 3, true));
       const m = new THREE.Mesh(g, material);
-      m.renderOrder = opt.order || 0; m.receiveShadow = true; m.castShadow = !!opt.cast;
+      m.renderOrder = opt.order ?? (material.transparent ? 0 : -95); m.receiveShadow = true; m.castShadow = !!opt.cast;
       m.matrixAutoUpdate = false;
       this.painted.push({ g, slot: Uint16Array.from(t.slot) });
       this.scene.add(m);
+      opt.meshes?.push(m);
     }
+  }
+  // Fine detail is drawn only around the camera.
+  detail(eye) {
+    for (const m of this.nearMeshes) { const s = m.geometry.boundingSphere || (m.geometry.computeBoundingSphere(), m.geometry.boundingSphere); m.visible = s.center.distanceTo(eye) - s.radius < NEAR; }
   }
 
   buildSky() {
@@ -137,18 +144,20 @@ export class World {
   // Ground layers are all at height 0 and painted back to front without a depth
   // test, which avoids flicker between them when seen from far away.
   buildGround() {
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, depthWrite: false, depthTest: false });
+    // All layers go into one mesh in painting order. It is drawn after the buildings, so what they hide costs nothing.
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, depthWrite: false }), layers = [];
+    const lay = (bucket, order) => { for (const t of bucket.tiles.values()) layers.push({ order, t }); };
     const { x0, z0, x1, z1 } = this.bounds, m = 2500;
     const ground = new Bucket(), t = ground.tile({ x: 0, z: 0 });
     flatPolygon(t, [{ x: x0 - m, z: z0 - m }, { x: x1 + m, z: z0 - m }, { x: x1 + m, z: z1 + m }, { x: x0 - m, z: z1 + m }], [], 0, this.slot('ground'));
-    this.emit(ground, mat, { order: -90 });
+    lay(ground, -90);
     for (const a of this.map.areas) if (a.color) this.customColors.set('area' + a.id, a.color);
     FLAT.forEach((kind, i) => {
       const b = new Bucket();
       for (const a of this.map.areas) if (a.kind === kind) flatPolygon(b.tile(a.outer[0]), a.outer, a.holes, 0, this.slot(a.color ? 'area' + a.id : kind));
-      this.emit(b, mat, { order: -80 + i });
+      lay(b, -80 + i);
     });
-    drawCourts(this, mat);
+    drawCourts(this, lay);
     const edge = new Bucket(), walk = new Bucket(), road = new Bucket(), mark = new Bucket();
     for (const r of this.map.roads) {
       if (r.tunnel || r.pts.length < 2) continue;
@@ -157,8 +166,12 @@ export class World {
       ribbon(road.tile(r.pts[0]), r.pts, r.width, 0, this.slot('road'));
       if (r.width >= 6) this.dashes(mark.tile(r.pts[0]), r);
     }
-    this.emit(edge, mat, { order: -60 }); this.emit(walk, mat, { order: -59 });
-    this.emit(road, mat, { order: -58 }); this.emit(mark, mat, { order: -57 });
+    const paper = list => { const b = new Bucket(); for (const t of list) { const o = b.tile({ x: t.pos[0], z: t.pos[2] }); for (const k in o) for (const v of t[k]) o[k].push(v); } return b; };
+    lay(paper(this.areas.under), -62); lay(paper(this.areas.over), -56);
+    lay(edge, -60); lay(walk, -59); lay(road, -58); lay(mark, -57);
+    const all = new Bucket(), into = all.tile({ x: 0, z: 0 });
+    for (const { t } of layers.sort((a, b) => a.order - b.order)) for (const k in into) for (const v of t[k]) into[k].push(v);
+    this.emit(all, mat, { order: -90 });
   }
   dashes(t, r) {
     let run = 0;
@@ -178,7 +191,7 @@ export class World {
     const p = on ? NIGHT : DAY, colors = [], c = new THREE.Color();
     for (const [name, i] of this.slots) {
       const m = name.match(/^(wall|roof)(\d+)$/), own = this.customColors?.get(name);
-      if (own) { c.set(own); if (on) c.multiplyScalar(0.33); }
+      if (own) { const dark = on && this.customNight.get(name); c.set(dark || own); if (on && !dark) c.multiplyScalar(0.33); }
       else c.set(m ? p[m[1] + 's'][m[2]] : p[name]);
       colors.push(c.r * 65535, c.g * 65535, c.b * 65535);
     }
@@ -197,7 +210,7 @@ export class World {
 
   // Keep sky, sun and shadows centred on what the camera looks at.
   follow(camera, focus, reach) {
-    this.sky.position.copy(camera.position);
+    this.sky.position.copy(camera.position); this.detail(camera.position);
     const step = reach / 16, x = Math.round(focus.x / step) * step, z = Math.round(focus.z / step) * step;
     if (this.shadowStale || x !== this.shadowX || z !== this.shadowZ || reach !== this.shadowReach) {
       // The scene stands still, so shadows are redrawn only when the view moves on.

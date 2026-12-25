@@ -56,11 +56,11 @@ export class RouteLine {
     const add = (pts, mat, order) => { const m = new THREE.Mesh(this.geometry(pts), mat); m.renderOrder = order; m.frustumCulled = false; this.scene.add(m); this.meshes.push(m); return m; };
     // Painted on the ground before buildings, then faintly again on top of them.
     const pts = smooth(route.pts);
-    this.solid.transparent = false; add(pts, this.solid, -50);
+    this.solid.transparent = false; this.solid.depthTest = true; add(pts, this.solid, -50);
     this.ghostMesh = add(pts, this.ghost, 40);
     if (route.lastLeg > 4) {
       this.tail ??= Object.assign(this.solid.clone(), {}); this.tail.uniforms.dots.value = 1; this.tail.uniforms.color.value.set(RED);
-      this.tail.transparent = false;
+      this.tail.transparent = false; this.tail.depthTest = true;
       add([route.pts.at(-1), route.dest], this.tail, -49);
     }
     this.scale = sum(pts) / route.length;
@@ -105,7 +105,7 @@ export class Sign {
     this.pole = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 10), new THREE.MeshBasicMaterial({ color: RED, depthTest: false, depthWrite: false, transparent: true, fog: false }));
     this.pole.geometry.translate(0, 0.5, 0); this.pole.renderOrder = 58;
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.72, 1, 40), new THREE.MeshBasicMaterial({ color: RED, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-    this.ring.rotation.x = -Math.PI / 2; this.ring.renderOrder = -48; this.ring.material.transparent = false;
+    this.ring.rotation.x = -Math.PI / 2; this.ring.renderOrder = -48; this.ring.material.transparent = false; this.ring.material.depthTest = true;
     this.g = new THREE.Group(); this.g.add(this.sprite, this.pole, this.ring); this.g.visible = false; scene.add(this.g);
   }
   text(name, note) {
