@@ -23,7 +23,7 @@ export const LOOKS = {
   marble: { floor: 'marble', wall: '#f7f7f5', ceil: 'white', h: 3 },
   wet: { floor: 'stone', wall: '#cfe0e6', ceil: 'white', h: 2.8 },
   forum: { floor: 'carpet', wall: '#7389b8', ceil: 'none', h: 4.2 },
-  hall: { floor: 'herringbone', wall: 'concrete', ceil: 'none', h: 8.2 },
+  hall: { floor: 'herringbone', wall: 'concrete', ceil: 'none', h: 9.8 },
   balcony: { floor: 'vinyl', wall: 'concrete', ceil: 'none', h: 3 },
   void: { floor: 'none', wall: 'concrete', ceil: 'none', h: 3 },
 };
