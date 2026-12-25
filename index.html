@@ -31,11 +31,22 @@
   <div id="legend" hidden><b></b><ul></ul></div>
   <button id="compass"><svg viewBox="0 0 24 24"><path d="M12 3l3.6 9H8.4z" class="north"/><path d="M12 21l3.6-9H8.4z" class="south"/></svg></button>
   <button id="colours" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4"/></svg></button>
+  <button id="sound" hidden aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></button>
   <button id="voice" hidden aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h4l5 4v-13l-5 4zM16.5 9a4.5 4.5 0 010 6M19 6.5a8 8 0 010 11"/></svg></button>
   <button id="whole" hidden><svg viewBox="0 0 24 24"><circle cx="6" cy="18.5" r="2.3"/><circle cx="18" cy="5.5" r="2.3"/><path d="M8.5 18.5H15a3.2 3.2 0 000-6.5H9a3.2 3.2 0 010-6.5h6.5"/></svg></button>
   <button id="gps" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.8" class="dot"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
 </div>
 <button id="resume" hidden><svg viewBox="0 0 24 24"><path d="M12 3l7 17-7-4-7 4z"/></svg><span></span></button>
+
+<section id="play" hidden>
+  <div id="stunts">
+    <button id="wheelie"><svg viewBox="0 0 24 24"><circle cx="7" cy="17.5" r="3.5"/><circle cx="17" cy="6.5" r="3.5"/><path d="M9 15l6-6M8 9l4 3"/></svg><span></span></button>
+    <button id="backflip"><svg viewBox="0 0 24 24"><path d="M5 13a7 7 0 107-7H7M10.5 2.5L7 6l3.5 3.5"/></svg><span></span></button>
+    <button id="tilt" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="8" y="5" width="8" height="14" rx="2" transform="rotate(18 12 12)"/><path d="M3 9a10 10 0 012-4M21 15a10 10 0 01-2 4"/></svg><span></span></button>
+    <div id="wheel" hidden><button id="goLeft"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button id="goRight"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
+  </div>
+  <button id="gas"><svg viewBox="0 0 24 24"><path d="M4 17a9 9 0 1116 0M12 15l4-6"/></svg><span></span></button>
+</section>
 
 <section id="ride" hidden>
   <div id="speed"><b>0</b><span></span></div>

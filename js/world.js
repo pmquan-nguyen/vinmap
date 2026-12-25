@@ -67,6 +67,13 @@ export class World {
     }
   }
   buildingAt(p) { for (const b of this.bGrid.near(p, 0.1)) if (b.base < 3 && inRing(p, b.outer) && !b.holes.some(h => inRing(p, h))) return b; return null; }
+  // Walls, water and the edge of the map stop the bike in the demo ride. A road over water stays open.
+  blocked(p) {
+    const b = this.bounds; if (p.x < b.x0 || p.x > b.x1 || p.z < b.z0 || p.z > b.z1) return true;
+    for (const [dx, dz] of [[0, 0], [0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]]) if (this.buildingAt({ x: p.x + dx, z: p.z + dz })) return !this.roadNear(p, 2.5);
+    this.lakes ??= this.map.areas.filter(a => a.kind === 'water');
+    return this.lakes.some(a => inRing(p, a.outer) && !(a.holes || []).some(h => inRing(p, h))) && !this.roadNear(p, 6);
+  }
   roadNear(p, r = 30) {
     let best = null;
     for (const s of this.rGrid.near(p, r)) { const c = closestOnSegment(p, s.a, s.b); if (!best || c.d < best.d) best = { d: c.d, x: c.x, z: c.z, road: s.r }; }

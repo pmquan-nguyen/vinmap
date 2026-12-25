@@ -116,3 +116,13 @@ body[data-size=tall]:not([data-mode=nav]) #tools { visibility: hidden }
 .lb.mini span:not(.ic) { visibility: hidden } .lb.mini::before { right: auto; width: 44px } .lb.behind[data-on="1"] { opacity: .8 }
 .lb.place > span:not(.ic) { position: relative } .lb .tag { position: absolute; left: 0; top: 100%; font-size: 11px; font-weight: 600; color: light-dark(#44525f, #c3cedb); opacity: 0 } .lb.live .tag { opacity: 1 }
 .lb.plate:not(.mini) { background: var(--red); color: #fff; text-shadow: none; font-size: 19px; font-weight: 800; padding: 6px 16px 6px 6px; border-radius: 26px; box-shadow: 0 0 0 2.5px #fff, 0 3px 12px #0006 } .lb.plate:not(.mini) .tag { position: static; display: block; color: #ffe27a; opacity: 1; font-size: 12px } .lb.plate:not(.mini) .ic { box-shadow: none } .lb.plate:not(.mini) .ic::after { top: 41px }
+
+/* Demo ride: stunts and steering on the left, throttle under the right thumb. */
+#play { position: absolute; z-index: 1; left: calc(12px + var(--l)); right: calc(12px + var(--r)); bottom: calc(var(--dock, 0px) + 14px); display: flex; justify-content: space-between; align-items: end; pointer-events: none }
+#play button { pointer-events: auto; touch-action: none; box-shadow: var(--shadow) } #stunts { display: grid; gap: 9px; justify-items: start }
+#stunts > button { display: flex; align-items: center; gap: 8px; min-height: 46px; border-radius: 23px; padding: 0 16px 0 12px; background: var(--paper); font-weight: 700; font-size: 15px } #stunts > button:disabled { opacity: .55 } #stunts svg { width: 24px; height: 24px } #stunts > [aria-pressed=true] { background: var(--blue); color: #fff }
+#wheel { display: flex; gap: 10px } #wheel button { width: 72px; height: 72px; border-radius: 50%; background: var(--paper); display: grid; place-items: center } #wheel svg { width: 34px; height: 34px } #wheel .down { background: var(--blue); color: #fff }
+#gas { width: 104px; height: 104px; border-radius: 50%; background: var(--red); color: #fff; font-weight: 800; font-size: 15px; line-height: 1.15; display: grid; place-content: center; justify-items: center; gap: 2px } #gas svg { width: 34px; height: 34px } #gas.down { scale: .93; background: #a81f18 }
+body.play #tools { bottom: calc(var(--dock, 0px) + 130px) }
+@media (max-height: 640px) { #gas { width: 84px; height: 84px } body.play #tools { bottom: calc(var(--dock, 0px) + 108px) } }
+@media (max-height: 480px) { #stunts { grid-template-columns: repeat(3, auto) } #wheel { grid-column: 1 / -1; grid-row: 1 } body.play #tools { grid-auto-flow: column; right: calc(110px + var(--r)); bottom: calc(var(--dock, 0px) + 14px) } }

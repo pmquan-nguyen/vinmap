@@ -31,6 +31,7 @@ Then open http://localhost:8000. Browsers give a page the GPS position only on `
 | `js/shops.js` | which kind of food a place sells; the pictures are `img/food/`, made by `tools/food_pictures.js` |
 | `js/route.js` | road graph, routing and turns |
 | `js/nav.js` | GPS and simulated ride |
+| `js/rider.js`, `js/tilt.js`, `js/sound.js` | demo ride only: the bike and rider with two stunts, steering by turning the phone, and sounds made in code |
 | `js/gestures.js` | the camera over the map, and touch, mouse and wheel |
 | `js/overlay.js`, `js/labels.js` | route line, destination sign, handlebars, map labels |
 | `js/i18n.js` | Vietnamese and English text |

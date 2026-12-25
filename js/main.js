@@ -8,6 +8,9 @@ import { MapView } from './gestures.js';
 import { Labels, icon } from './labels.js';
 import { shopKind } from './shops.js';
 import { Venues, Cutaway } from './venues.js';
+import { Rider } from './rider.js';
+import { Sound } from './sound.js';
+import { Tilt } from './tilt.js';
 import { toWorld, dist, clamp, lerp, angleDiff, heading } from './geo.js';
 import { t, nameOf, noteOf, useOf, metres, plain, lang, setLang, store } from './i18n.js';
 
@@ -37,10 +40,10 @@ async function start() {
   const config = map.config, begin = toWorld(config.start.at);
   const nav = new Navigator(world, { ...begin, heading: config.start.heading * RAD });
   const routers = {}, router = m => routers[m] ??= new Router(map.roads, map.gates, m);
-  const line = new RouteLine(scene), marker = new Marker(scene), sign = new Sign(scene), bars = handlebars();
+  const line = new RouteLine(scene), marker = new Marker(scene), sign = new Sign(scene), bars = handlebars(), rider = new Rider(scene), sound = new Sound(store.get('sound') !== '0'), tilt = new Tilt();
   bars.position.set(0, -0.44, -0.78); camera.add(bars);
 
-  const s = { view: 'above', mode: 'browse', vehicle: store.get('vehicle') === 'foot' ? 'foot' : 'motorbike', dest: null, moved: false, cat: 'all', yaw: 0, pitch: 0, routes: {}, voice: store.get('voice') === '1' };
+  const s = { view: 'above', mode: 'browse', vehicle: store.get('vehicle') === 'foot' ? 'foot' : 'motorbike', dest: null, moved: false, cat: 'all', yaw: 0, pitch: 0, routes: {}, voice: store.get('voice') === '1', bend: 0, hands: 0, arrows: false };
   let W = 1, H = 1, shift = { x: 0, y: 0 }, slid = { x: 0, y: 0 }, awake = 0, times = null;
   const wake = (ms = 600) => { awake = Math.max(awake, performance.now() + ms); };
 
@@ -50,7 +53,7 @@ async function start() {
   view.addEventListener('touch', () => { $('search').blur(); if (s.mode === 'browse' && size() === 'tall') resize('low'); if (s.legend) { s.legend = false; paintLegend(); } wake(); });
   view.addEventListener('tap', () => { if (s.mode === 'browse' && size() === 'mid') resize('low'); });
   view.addEventListener('pick', e => { if (s.mode !== 'nav') choose(e.detail.pick); });
-  view.addEventListener('look', ({ detail: { dx, dy } }) => { s.yaw = clamp(s.yaw - dx * 0.004, -2.6, 2.6); s.pitch = clamp(s.pitch + dy * 0.003, -0.6, 0.9); wake(); });
+  view.addEventListener('look', ({ detail: { dx, dy } }) => { if (rider.busy) return; s.yaw = clamp(s.yaw - dx * 0.004, -2.6, 2.6); s.pitch = clamp(s.pitch + dy * 0.003, -0.6, 0.9); wake(); });
   // Holding a finger on the ground moves the start there, unless GPS already gives it.
   view.addEventListener('hold', ({ detail: p }) => {
     const b = world.bounds;
@@ -72,7 +75,7 @@ async function start() {
   const street = () => s.vehicle === 'foot' ? 'walk' : 'drive';
   function setView(v) {
     s.view = v; body.dataset.view = v; s.yaw = s.pitch = 0;
-    view.above = marker.g.visible = v === 'above'; bars.visible = v === 'drive';
+    view.above = marker.g.visible = v === 'above'; bars.visible = v === 'drive'; if (v !== 'drive') rider.stop(); letGoGas();
     bars.scale.setScalar(W < H ? 0.8 : 1); camera.fov = v === 'above' ? 50 : W < H ? 72 : 62; camera.updateProjectionMatrix();
     if (v === 'above') flyTo(nav.pos, 420, nav.heading, 0.85, 0);
     paint(); wake();
@@ -93,7 +96,11 @@ async function start() {
       if (nav.arrived && s.dest && dist(nav.pos, s.dest) > 1) { s.turn = angleDiff(0, (s.turn ?? 0) + angleDiff(nav.heading + (s.turn ?? 0), heading(camera.position, s.dest)) * (1 - Math.exp(-dt * 2))); h += s.turn; } else s.turn = 0;
       const lean = drive ? 0.11 : 0.06;
       camera.position.set(nav.pos.x - Math.sin(nav.heading) * (drive ? 0.6 : 0), eye, nav.pos.z + Math.cos(nav.heading) * (drive ? 0.6 : 0));
-      camera.rotation.set(-lean + s.pitch, -h, 0, 'YXZ');
+      camera.rotation.set(-lean + s.pitch, -h, drive ? -s.bend * 0.13 : 0, 'YXZ');
+      if (drive) {
+        bars.rotation.z = -s.bend * 0.3; rider.update(dt, nav.pos, nav.heading, nav.speed, s.bend); rider.watch(camera, nav.pos, nav.heading, dt, world); bars.visible = rider.mix < 0.05;
+        const fov = (W < H ? 72 : 62) + clamp((nav.speed - 11) * 0.9, 0, 12) * (1 - rider.mix) - 12 * rider.mix; if (Math.abs(fov - camera.fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix(); }
+      }
       camera.near = 0.1; camera.far = 1150;
       world.follow(camera, { x: nav.pos.x + Math.sin(h) * 90, z: nav.pos.z - Math.cos(h) * 90 }, 170);
       line.update(now / 1000, drive ? 1.8 : 1.1, nav.running ? nav.at - 1 : 0, false);
@@ -233,10 +240,10 @@ async function start() {
       if (nav.fix.away > 400) return toast(t('gpsFar', metres(nav.fix.away)), 7000);
       plan(); if (!nav.route) return paint();
     }
-    s.pending = false; s.mode = 'nav'; s.said = null; nav.rate = 1; nav.go(source);
+    s.pending = false; s.mode = 'nav'; s.said = null; nav.rate = 1; nav.go(source); s.bend = 0; s.arrows = false; if (source === 'sim') sound.open();
     setView(street()); lock(true);
   }
-  function finish() { nav.stop(); $('search').value = ''; lock(false); clear(); setView('above'); flyTo(nav.pos, 420, nav.heading, 0.85, 0); }
+  function finish() { nav.stop(); tilt.stop(); s.arrows = false; rider.stop(); sound.quiet(); $('search').value = ''; lock(false); clear(); setView('above'); flyTo(nav.pos, 420, nav.heading, 0.85, 0); }
   let screenLock = null;
   async function lock(on) { try { if (on) screenLock = await navigator.wakeLock?.request('screen'); else { await screenLock?.release(); screenLock = null; } } catch { /* not allowed here */ } }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { wake(); if (nav.running) lock(true); } });
@@ -249,12 +256,58 @@ async function start() {
   });
   nav.addEventListener('gpsfar', e => { if (nav.source !== 'sim') toast(t('gpsFar', metres(e.detail)), 7000); s.pending = false; nav.stopGps(); if (s.mode !== 'nav') paint(); });
   nav.addEventListener('gpswait', () => toast(t('gpsWait'), 5000));
-  nav.addEventListener('gpserror', () => { s.pending = false; toast(t('gpsDenied'), 8000); if (s.mode !== 'nav') paint(); });
+  nav.addEventListener('gpserror', () => { s.pending = false; toast(t('gpsDenied') + inApp(), 12000); if (s.mode !== 'nav') paint(); });
   nav.addEventListener('offroute', () => {
     const r = router(s.vehicle).route(nav.pos, s.dest);
-    if (r) { nav.setRoute(r); line.set(r); s.said = null; nav.applyFix(nav.fix); toast(t('rerouted')); }
+    if (r) { nav.setRoute(r); line.set(r); s.said = null; if (nav.source === 'gps') nav.applyFix(nav.fix); toast(t('rerouted')); }
   });
-  nav.addEventListener('arrived', () => { speak(t('arrived')); paintRide(); });
+  nav.addEventListener('arrived', () => { letGoGas(); if (nav.source === 'sim') { if (playing()) sound.tada(); sound.quiet(); } speak(t('arrived')); paintRide(); });
+
+  // ---------- demo ride: throttle, steering, stunts ----------
+  // Only in the demo ride. With real GPS the person may be on the road, so nothing here is offered.
+  const playing = () => s.mode === 'nav' && nav.source === 'sim' && s.view === 'drive';
+  // Pages opened inside a chat app often get no location or motion.
+  function inApp() { const app = /FBAN|FBAV|FB_IAB|MESSENGER/i.test(navigator.userAgent) ? 'Messenger' : navigator.userAgent.match(/Instagram|Zalo|TikTok|Line(?=\/)/i)?.[0]; return app ? ' ' + t('inApp', app) : ''; }
+  let popped = -1e9;
+  function backfire(n) { popped = performance.now(); for (const d of sound.pops(n)) setTimeout(() => rider.bang(), d * 1000); }
+  function pressGas() { if (!playing() || nav.arrived || nav.gas) return; nav.gas = true; $('gas').classList.add('down'); sound.open(); backfire(2); }
+  function letGoGas() { if (!nav.gas) return; nav.gas = false; $('gas').classList.remove('down'); if (nav.running && nav.speed > 8) backfire(3 + Math.floor(Math.random() * 4)); }
+  function hold(id, down, up) {
+    const b = $(id);
+    b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch { /* finger already gone */ } down(); });
+    for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(k, up);
+    b.addEventListener('contextmenu', e => e.preventDefault());
+  }
+  hold('gas', pressGas, letGoGas);
+  const push = { goLeft: false, goRight: false };
+  function lean(id, on) { push[id] = on; $(id).classList.toggle('down', on); s.hands = push.goRight - push.goLeft; }
+  for (const id of ['goLeft', 'goRight']) hold(id, () => lean(id, true), () => lean(id, false));
+  function drop() { letGoGas(); lean('goLeft', false); lean('goRight', false); }
+  addEventListener('blur', drop); document.addEventListener('visibilitychange', () => { if (document.hidden) { drop(); sound.quiet(); } });
+  const KEYS = { ArrowLeft: 'goLeft', a: 'goLeft', ArrowRight: 'goRight', d: 'goRight' };
+  addEventListener('keydown', e => { if (!playing() || e.repeat || e.target.closest?.('input, button') && e.key === ' ') return; const k = KEYS[e.key]; if (k) { if (!nav.free) { s.arrows = true; nav.rate = 1; nav.setFree(true); paintTools(); } lean(k, true); } if (e.key === ' ' || e.key === 'ArrowUp') { e.preventDefault(); pressGas(); } });
+  addEventListener('keyup', e => { const k = KEYS[e.key]; if (k) lean(k, false); if (e.key === ' ' || e.key === 'ArrowUp') letGoGas(); });
+  $('tilt').onclick = async () => {
+    if (tilt.on || s.arrows) { tilt.stop(); s.arrows = false; nav.setFree(false); return paintTools(); }
+    const ok = await tilt.start(); if (!playing() || nav.arrived) return tilt.stop();
+    s.arrows = !ok; nav.rate = 1; nav.setFree(true); toast(ok ? t('tiltOn') : t('tiltNo') + inApp(), ok ? 5000 : 9000); paintTools(); paintRide();
+  };
+  function stunt(kind) {
+    if (!playing() || nav.arrived || !rider.start(kind)) return;
+    sound.open(); s.yaw = s.pitch = 0; paintTools();
+    if (kind === 'wheelie') { backfire(5); sound.whistle(true, 0.3); sound.boing(2.95); sound.horn(3.3); }
+    else { sound.drum(0.35, 1.05); sound.whistle(true, 1.42); sound.boing(2.3); sound.tada(2.6); setTimeout(() => { if (nav.running) backfire(4); }, 3500); }
+  }
+  $('wheelie').onclick = () => stunt('wheelie'); $('backflip').onclick = () => stunt('backflip');
+  $('sound').onclick = () => { sound.set(!sound.on); store.set('sound', sound.on ? '1' : '0'); paintTools(); };
+  nav.addEventListener('bump', () => { if (performance.now() - (s.bumped || -1e9) > 2500) { s.bumped = performance.now(); sound.bonk(); } });
+  let stunting = false;
+  function playFrame(dt) {
+    const on = playing() && !nav.arrived, aim = nav.free ? s.arrows ? s.hands : tilt.value : 0;
+    nav.steer = on ? aim : 0; s.bend = lerp(s.bend, nav.steer, 1 - Math.exp(-dt * 7)); if (Math.abs(s.bend) < 0.002) s.bend = 0;
+    if (on) sound.engine(clamp(nav.speed / 25, 0, 1), nav.gas); else sound.quiet();
+    if (stunting !== rider.busy) { stunting = rider.busy; paintTools(); }
+  }
 
   function speak(text) {
     if (!s.voice || !window.speechSynthesis) return;
@@ -273,7 +326,7 @@ async function start() {
     const secs = r.seconds * nav.left / r.length;
     set($('eta').firstElementChild, here ? metres(r.length) : clock(secs));
     set($('eta').lastElementChild, here ? s.dest.address || '' : metres(nav.left) + ' · ' + new Date(Date.now() + secs * 1000).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
-    set($('end'), t(here ? 'done' : 'end')); $('rate').hidden = nav.source !== 'sim' || here; set($('rate'), nav.rate + '×');
+    set($('end'), t(here ? 'done' : 'end')); $('rate').hidden = nav.source !== 'sim' || here || nav.free; const play = playing() && !here; if ($('play').hidden === play) paintTools(); set($('rate'), nav.rate + '×');
     if (!here) for (const at of s.vehicle === 'foot' ? [12] : [30, 150]) {
       const id = step.at + '@' + at;
       if (gap < at && gap > at * 0.4 && !(s.said ??= new Set()).has(id)) { s.said.add(id); speak(at > 40 ? t('inM', metres(gap), act) : act); break; }
@@ -287,13 +340,16 @@ async function start() {
   function paintTools() {
     const on = s.mode === 'nav', above = s.view === 'above';
     $('whole').hidden = !on || above; $('resume').hidden = !on || !above; $('voice').hidden = !on || !window.speechSynthesis;
+    const play = playing() && !nav.arrived; $('play').hidden = !play; body.classList.toggle('play', play); $('sound').hidden = !play; $('sound').setAttribute('aria-pressed', sound.on);
+    $('tilt').setAttribute('aria-pressed', nav.free); $('tilt').lastElementChild.textContent = t(s.arrows ? 'wheel' : 'tilt'); $('wheel').hidden = !s.arrows; $('wheelie').disabled = $('backflip').disabled = rider.busy;
     $('gps').hidden = on; $('gps').setAttribute('aria-pressed', nav.watch != null); $('voice').setAttribute('aria-pressed', s.voice);
   }
   function paint() {
     body.dataset.mode = s.mode; document.documentElement.lang = lang; document.title = t('title');
     $('search').placeholder = t('search'); $('search').setAttribute('aria-label', t('search')); $('lang').textContent = lang === 'vi' ? 'EN' : 'VI'; $('lang').setAttribute('aria-label', t('lang')); $('nearby').textContent = t('nearby');
-    for (const [id, k] of [['back', 'back'], ['grip', 'more'], ['compass', 'compass'], ['colours', 'colours'], ['whole', 'whole']]) { $(id).setAttribute('aria-label', t(k)); $(id).title = t(k); }
+    for (const [id, k] of [['back', 'back'], ['grip', 'more'], ['compass', 'compass'], ['colours', 'colours'], ['whole', 'whole'], ['sound', 'sound'], ['goLeft', 'goLeft'], ['goRight', 'goRight']]) { $(id).setAttribute('aria-label', t(k)); $(id).title = t(k); }
     $('gps').setAttribute('aria-label', t(nav.watch != null ? 'gpsStop' : 'gps')); $('gps').title = t('gps'); $('voice').setAttribute('aria-label', t('voice')); $('resume').lastElementChild.textContent = t('resume');
+    for (const id of ['wheelie', 'backflip', 'gas']) $(id).lastElementChild.textContent = t(id);
     $('speed').lastElementChild.textContent = t('kmh'); $('rate').setAttribute('aria-label', t('speed')); $('credit').textContent = config.credit;
     $('legend').firstElementChild.textContent = t('legend'); $('legend').lastElementChild.replaceChildren(...uses.map(u => el('li', 'use ' + u, t(u === 'canteen' ? 'dining' : u))));
     const on = s.mode === 'nav';
@@ -388,7 +444,7 @@ async function start() {
   function frame(now, force) {
     const dt = Math.min((now - last) / 1000, 0.1); last = now;
     if (!force && !nav.running && nav.source !== 'gps' && now > awake) return;
-    nav.update(dt);
+    playFrame(dt); nav.update(dt);
     if (s.dest) sign.text(nameOf(s.dest), metres(nav.running ? nav.left + nav.route.lastLeg : nav.route ? nav.route.length + nav.route.lastLeg : dist(nav.pos, s.dest)));
     cameraFrame(dt, now); shopFrame(now);
     if (world.shadowDirty) { renderer.shadowMap.needsUpdate = true; world.shadowDirty = false; }
@@ -413,7 +469,7 @@ async function start() {
   paint(); setView('above'); flyTo(home, config.home.distance * (W < H ? 1.35 : 1), config.home.bearing * RAD, 0.95, 0); wake(3000);
   // Coming back from a visit opens the same place again.
   const back = map.places.find(p => '#' + encodeURIComponent(p.id) === location.hash); if (back) choose(back);
-  if (new URLSearchParams(location.search).has('test')) window.app = { frame, nav, s, map, choose, setView, launch, finish, world, camera, router, flyTo, renderer, view };
+  if (new URLSearchParams(location.search).has('test')) window.app = { frame, nav, s, map, choose, setView, launch, finish, world, camera, router, flyTo, renderer, view, rider, sound, tilt, stunt };
   else renderer.setAnimationLoop(n => frame(n));
   frame(performance.now(), true);
   $('load').remove();
