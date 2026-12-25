@@ -18,7 +18,7 @@ function pattern(kind, a, b) {
   if (kind === 'slat') for (let i = 0; i < 8; i++) { shade(i * 32, 0, 32, 256, 0.08); g.fillRect(i * 32, 0, 9, 256); }
   if (kind === 'brick') for (let j = 0; j < 8; j++) for (let i = -1; i < 4; i++) { const x = i * 64 + (j % 2) * 32; shade(x, j * 32, 64, 32, 0.16); g.fillRect(x, j * 32, 64, 3); g.fillRect(x, j * 32, 3, 32); }
   if (kind === 'roof') for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { const x = i * 32 + (j % 2) * 16; g.beginPath(); g.arc(x + 16, j * 32, 16, 0, Math.PI); g.lineWidth = 4; g.strokeStyle = b; g.stroke(); shade(x, j * 32, 32, 32, 0.1); }
-  if (kind === 'stone') for (let i = 0; i < 40; i++) { g.beginPath(); g.ellipse(rnd() * 256, rnd() * 256, 14 + rnd() * 16, 10 + rnd() * 10, rnd() * 3, 0, 7); g.fill(); }
+  if (kind === 'stone') for (let i = 0; i < 90; i++) { g.globalAlpha = 0.28; g.beginPath(); g.ellipse(rnd() * 256, rnd() * 256, 7 + rnd() * 9, 5 + rnd() * 6, rnd() * 3, 0, 7); g.fill(); }
   const t = texture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; patterns.set(key, t); return t;
 }
 let soft; // round shadow under furniture

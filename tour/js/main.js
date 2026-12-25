@@ -80,7 +80,7 @@ async function start() {
   }
   function paint() {
     const p = s.shop; s.marks &&= p.basis !== 'illustrative'; $('name').textContent = p.name; $('where').textContent = [p.basis === 'illustrative' ? 'Minh họa' : 'Theo ảnh', p.where].filter(Boolean).join(' · '); $('seen').textContent = p.seen; $('guessed').textContent = p.guessed;
-    $('map').href = '../index.html#' + encodeURIComponent(p.place); const a = $('source').querySelector('a'); a.parentElement.hidden = !p.source; if (p.source) { a.textContent = p.source[0]; a.href = p.source[1]; }
+    $('map').href = '../index.html#' + encodeURIComponent(p.place); const a = $('source').querySelector('a'); a.hidden = !p.source; a.previousSibling.textContent = 'Mô hình tự dựng, không dùng ảnh gốc. Kích thước là ước lượng.' + (p.source ? ' Nguồn tham khảo: ' : ''); if (p.source) { a.textContent = p.source[0]; a.href = p.source[1]; }
     for (const b of $('modes').querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === s.mode);
     $('real').hidden = $('marks').hidden = p.basis === 'illustrative'; $('about').textContent = p.basis === 'illustrative' ? 'Mô hình minh họa' : 'Thật hay đoán?';
     $('time').textContent = s.night ? 'Ban ngày' : 'Buổi tối'; $('marks').setAttribute('aria-pressed', s.marks);
