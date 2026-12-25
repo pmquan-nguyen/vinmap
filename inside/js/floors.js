@@ -58,8 +58,7 @@ export class Floor {
       if (own(r)) return; const L = r ? LOOKS[r[1]] : null, top = Math.min(y1, L ? L.h : 3); if (top <= y0) return;
       this.maybe(r ? !r[7] : true, () => {
         const w = L ? L.wall : '#ddd6c8', e = seg(p, q, s), glossy = isSurface(w);
-        if (r && r[1] === 'corridor' && n === 2 && r[3] === 12.2 && r[2] === 0 && (p + q) / 2 < 4.6) b.side(...e, y0, top, '#a5202c'); // the red end of the corridor
-        else if (r?.[1] === 'wet') { b.side(...e, y0, Math.min(top, 1.3), '#8fb3c4'); if (top > 1.3) b.side(...e, Math.max(y0, 1.3), top, '#eef3f4'); } else b.side(...e, y0, top, w);
+        if (r?.[1] === 'wet') { b.side(...e, y0, Math.min(top, 1.3), '#8fb3c4'); if (top > 1.3) b.side(...e, Math.max(y0, 1.3), top, '#eef3f4'); } else b.side(...e, y0, top, w);
         if (!y0 && L && !glossy) b.side(...seg(p, q, s, HALF + 0.012), 0, 0.1, '#ffffff');
         if (!y0 && L) { const A = P(p, s * HALF), B = P(q, s * HALF), C = P(q, s * (HALF + 0.55)), D = P(p, s * (HALF + 0.55)), k = 0.006; b.shade([A[0], k, A[1]], [B[0], k, B[1]], [C[0], k, C[1]], [D[0], k, D[1]], 0.26); }
       });
