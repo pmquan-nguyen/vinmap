@@ -23,9 +23,10 @@ export async function loadMap(onProgress = () => {}) {
     return { features: [] };
   }).then(d => { onProgress(++done / 5); return d; });
   const [roads, buildings, areas, places, landmarks] = await Promise.all(['roads', 'buildings', 'areas', 'places', 'landmarks'].map(get));
+  const sizes = await json('data/shops.json').catch(() => ({}));
   setOrigin(...config.origin);
 
-  const map = { config, roads: [], buildings: [], areas: [], gates: [], stops: [], places: [], landmarks: [] };
+  const map = { config, sizes, roads: [], buildings: [], areas: [], gates: [], stops: [], places: [], landmarks: [] };
 
   for (const { properties: p, geometry } of roads.features)
     for (const l of lines(geometry)) {

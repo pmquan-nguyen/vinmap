@@ -4,6 +4,10 @@ import { Grid, inRing, closestOnSegment, dist } from './geo.js';
 import { Bucket, TILE, vert, flatPolygon, ribbon } from './shapes.js';
 import { buildBuildings } from './buildings.js';
 import { drawCourts, buildStreet } from './street.js';
+import { placeVenues } from './venues.js';
+
+// One filtered look at the shadow map instead of five. The edges stay smooth and phones draw much faster.
+THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace(/float radius = shadowRadius \* texelSize\.x;\s*float phi =[^;]*;\s*shadow = \([\s\S]*?\) \* 0\.2;/, 'shadow = texture( shadowMap, vec3( shadowCoord.xy, shadowCoord.z ) );');
 
 export const DAY = {
   skyTop: 0x4aa8dc, skyLow: 0xdff1f4, ground: 0xe9e2d0, road: 0x79828e, roadEdge: 0xf6f3ea, walk: 0xd9c7a8, mark: 0xffffff, gold: 0xf2b632,
@@ -31,11 +35,15 @@ export const NIGHT = {
 const ZONES = /Ngọc Trai|San Hô|Sao Biển|Hải Âu|Biển Hồ|Hải Đăng|Đại Dương/;
 const FLAT = ['campus', 'construction', 'cemetery', 'park', 'grass', 'wood', 'sand', 'plaza', 'parking', 'stadium', 'pitch', 'water', 'pool', 'fountain'];
 
+const packed = a => { const o = new Int16Array(a.length); for (let i = 0; i < o.length; i++) o[i] = a[i] * 32767; return o; };
+
 export class World {
   constructor(map) {
     this.map = map; this.scene = new THREE.Scene();
     this.slots = new Map(); this.painted = []; this.customColors = new Map();
     this.index();
+    placeVenues(this, map.places, map.sizes);
+    this.solidMats = [];
     this.buildSky(); this.buildGround(); buildBuildings(this); buildStreet(this);
     this.setNight(false);
   }
@@ -65,14 +73,6 @@ export class World {
     return best && best.d <= r ? best : null;
   }
 
-  // A spot at the edge of the nearest street for a place that is inside a building, so its pin stands on the ground.
-  streetSide(p) {
-    if (!this.buildingAt(p)) return { x: p.x, z: p.z };
-    const r = this.roadNear(p, 70);
-    if (!r) return null;
-    const back = Math.min(r.d, r.road.width / 2 + 2.6), k = r.d ? back / r.d : 0, at = { x: r.x + (p.x - r.x) * k, z: r.z + (p.z - r.z) * k };
-    return this.buildingAt(at) ? { x: r.x, z: r.z } : at;
-  }
   // Is a building between the camera and this point?
   hidden(x, y, z, eye) {
     const dx = eye.x - x, dz = eye.z - z, far = Math.hypot(dx, dz) || 1, rise = (eye.y - y) / far;
@@ -97,10 +97,11 @@ export class World {
   // night only need the colours rewritten.
   slot(name) { if (!this.slots.has(name)) this.slots.set(name, this.slots.size); return this.slots.get(name); }
   emit(bucket, material, opt = {}) {
+    if (opt.solid) this.solidMats.push(material);
     for (const t of bucket.tiles.values()) {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(t.pos, 3));
-      g.setAttribute('normal', new THREE.BufferAttribute(Int16Array.from(t.nor, v => v * 32767), 3, true));
+      g.setAttribute('normal', new THREE.BufferAttribute(packed(t.nor), 3, true));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(t.uv, 2));
       g.setAttribute('color', new THREE.BufferAttribute(new Uint16Array(t.pos.length), 3, true));
       const m = new THREE.Mesh(g, material);
@@ -172,11 +173,11 @@ export class World {
       const m = name.match(/^(wall|roof)(\d+)$/), own = this.customColors?.get(name);
       if (own) { c.set(own); if (on) c.multiplyScalar(0.33); }
       else c.set(m ? p[m[1] + 's'][m[2]] : p[name]);
-      colors[i] = [c.r, c.g, c.b];
+      colors.push(c.r * 65535, c.g * 65535, c.b * 65535);
     }
     for (const { g, slot } of this.painted) {
-      const a = g.attributes.color;
-      slot.forEach((s, i) => a.setXYZ(i, ...colors[s]));
+      const a = g.attributes.color, o = a.array;
+      for (let i = 0, k = 0; i < slot.length; i++) { const s = slot[i] * 3; o[k++] = colors[s]; o[k++] = colors[s + 1]; o[k++] = colors[s + 2]; }
       a.needsUpdate = true;
     }
     this.sky.material.uniforms.top.value.set(p.skyTop); this.sky.material.uniforms.low.value.set(p.skyLow);
@@ -199,6 +200,6 @@ export class World {
     const s = this.sun.shadow.camera;
     if (s.right !== reach) { s.left = s.bottom = -reach; s.right = s.top = reach; s.near = 1; s.far = 1200; s.updateProjectionMatrix(); }
     const far = camera.position.y;
-    this.scene.fog.near = 260 + far * 2.2; this.scene.fog.far = 1700 + far * 5;
+    if (far < 3) { this.scene.fog.near = 220; this.scene.fog.far = 1100; } else { this.scene.fog.near = 260 + far * 2.2; this.scene.fog.far = 1700 + far * 5; }
   }
 }

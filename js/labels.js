@@ -1,16 +1,14 @@
 // Text labels over the map. The most important ones win where they would overlap.
 import * as THREE from 'three';
-import { nameOf, useOf } from './i18n.js';
+import { nameOf, useOf, t } from './i18n.js';
 
 const P = {
   cafe: 'M5 9h11v5a5 5 0 01-5 5h-1a5 5 0 01-5-5zM16 10h1.5a2.5 2.5 0 010 5H16M8 3v2.5M12 3v2.5', bubble_tea: 'M7 8h10l-1.4 13H8.4zM5.5 8h13M12 8l2-6M10.5 17h.01M13.5 17h.01M12 14h.01',
   bakery: 'M4 13a4 4 0 013-6h10a4 4 0 013 6l-1 6H5zM9 11l-1 4M15 11l1 4M12 11v4', convenience: 'M5 9h14l-1 12H6zM9 9V7a3 3 0 016 0v2', bar: 'M5 4h14l-7 8zM12 12v8M8 20h8',
   restaurant: 'M3 11h18a9 9 0 01-5 8H8a9 9 0 01-5-8zM8 7l1-3M12 7l1-3M16 7l1-3', other: 'M4 21V8l8-5 8 5v13M9 21v-6h6v6',
 };
-let pictures = {};
-export const setPictures = p => { pictures = p; };
 // A food place shows its model; everything else has a flat symbol.
-export const icon = (kind, shop) => pictures[shop] ? `<span class="ic pic"><img alt="" src="${pictures[shop]}"></span>` : `<span class="ic"><svg viewBox="0 0 24 24"><path d="${P[kind] || (['fast_food', 'canteen'].includes(kind) ? P.restaurant : P.other)}"/></svg></span>`;
+export const icon = (kind, shop) => shop ? `<span class="ic pic"><img alt="" src="img/food/${shop}.webp"></span>` : `<span class="ic"><svg viewBox="0 0 24 24"><path d="${P[kind] || (['fast_food', 'canteen'].includes(kind) ? P.restaurant : P.other)}"/></svg></span>`;
 
 const short = (s, n) => s.length > n ? s.slice(0, n - 2).trimEnd() + '…' : s;
 const PIN = 36, EVERY = 260, FADE = 220;
@@ -28,6 +26,7 @@ export class Labels {
     el.className = 'lb ' + it.type;
     if (it.type === 'place') el.innerHTML = icon(it.data.category, it.data.shop);
     const s = document.createElement('span'); s.textContent = short(nameOf(it.data), it.type === 'place' ? 22 : 28); el.append(s);
+    if (it.type === 'place' && it.data.venue) { const m = document.createElement('small'); m.className = 'tag'; m.textContent = t(it.data.photo ? 'photoTag' : 'drawnTag'); s.append(m); }
     const use = useOf(it.data);
     if (use) { const u = document.createElement('small'); u.className = 'use ' + it.data.use; u.textContent = use; s.append(u); }
     // Taps come through the map's own gestures. A click without one is a screen reader.
@@ -57,6 +56,8 @@ export class Labels {
   // A pin without its name takes less room, so a place can stay on the map where the full label would not fit.
   shape(it, mini, behind) {
     if (it.mini !== mini) { it.mini = mini; it.el.classList.toggle('mini', mini); }
+    // Close by, the shop itself is on the map. Say whether its model follows photos.
+    const live = !!(it.type === 'place' && this.live?.(it.data)); if (!!it.live !== live) { it.live = live; it.el.classList.toggle('live', live); }
     if (it.behind !== behind) { it.behind = behind; it.el.classList.toggle('behind', behind); }
   }
   show(it, on, now) {
@@ -73,13 +74,21 @@ export class Labels {
       const d = Math.hypot(cam.x - it.x, cam.z - it.z, cam.y);
       return this.above ? d < it.far * room && d > (it.from || 0) / room : it.near && d < it.near * room && d > 4;
     };
+    // At the street the places come in the order you reach them, and the next two carry a large name plate.
+    let order = this.items, plates = 2;
+    if (!this.above) { const d = it => it.type === 'place' ? Math.hypot(cam.x - it.x, cam.z - it.z) - 1e4 : 0; order = [...this.items].sort((a, b) => d(a) - d(b)); }
+    const plate = it => {
+      const on = !this.above && it.type === 'place' && plates > 0 && Math.hypot(cam.x - it.x, cam.z - it.z) < 75; if (on) plates--;
+      if (!!it.plate !== on) { it.plate = on; it.el.classList.toggle('plate', on); it.w = it.el.offsetWidth; it.h = it.el.offsetHeight; this.project(it, 0); }
+    };
     const behind = it => it.type === 'place' && this.world.hidden(it.x, it.y, it.z, cam);
     const wanted = it => it.data !== skip && !(this.only && it.type === 'place' && it.data.category !== this.only);
     // Places come first here: nothing else may push one off the map.
-    const standing = this.items.filter(it => it.on), pins = standing.filter(it => it.type === 'place');
+    const standing = order.filter(it => it.on), pins = standing.filter(it => it.type === 'place');
     for (const it of [...pins, ...standing.filter(it => it.type !== 'place')]) {
       let ok = wanted(it) && near(it, 1.2) && this.project(it, 0.1), mini = it.type === 'place' && it.mini;
       // A place loses its name before it leaves, and gets it back once there is clear space.
+      if (ok) plate(it);
       if (ok && !mini && it.type === 'place' && !free(box(it, -4))) mini = true;
       if (ok) ok = free(box(it, mini ? -7 : -4, mini));
       const back = ok && behind(it);
@@ -101,12 +110,13 @@ export class Labels {
     const add = (it, back) => {
       if (shown >= max) return;
       if (!it.el) { this.element(it); this.project(it, 0); }
+      plate(it);
       const fits = b => b[0] >= 0 && b[2] <= this.w && b[1] >= 0 && free(b), pin = it.type === 'place';
       const full = fits(box(it, pin ? 9 : 6));
       if (!full && !(pin && fits(box(it, 9, true)))) return;
       this.shape(it, !full, back); boxes.push(box(it, 0, !full)); shown++; this.show(it, true, now);
     };
-    for (const it of this.items) {
+    for (const it of order) {
       if (it.on || it.until > now || !wanted(it) || !near(it, 1) || !this.project(it, 0)) continue;
       if (!behind(it)) add(it, false); else if (this.above && this.zoom < 420) later.push(it);
     }

@@ -27,7 +27,8 @@ Then open http://localhost:8000. Browsers give a page the GPS position only on `
 | `js/world.js` | builds the scene: ground, roads, light |
 | `js/buildings.js`, `js/landmarks.js` | building styles, tower names, landmark models |
 | `js/street.js`, `js/shapes.js` | courts, bus stops, cranes; mesh helpers |
-| `js/shops.js` | a 3D model for each kind of food place, and which place gets which |
+| `js/venues.js` | sets each shop's 3D model into the wall of its building, and shows the ones close by |
+| `js/shops.js` | which kind of food a place sells; the pictures are `img/food/`, made by `tools/food_pictures.js` |
 | `js/route.js` | road graph, routing and turns |
 | `js/nav.js` | GPS and simulated ride |
 | `js/gestures.js` | the camera over the map, and touch, mouse and wheel |
@@ -37,7 +38,7 @@ Then open http://localhost:8000. Browsers give a page the GPS position only on `
 | `data/*.json` | map data, made by `tools/prepare_data.py` |
 | `vendor/` | Three.js r186 (MIT) |
 
-To update the data: `python3 tools/prepare_data.py SOURCE_DIR data/`
+To update the data: `python3 tools/prepare_data.py SOURCE_DIR data/`, then `python3 tools/merge_shops.py SHOP_MODELS_DIR`, which writes the shop models in `tour/` and their sizes in `data/shops.json`
 
 ## What to know about the data
 

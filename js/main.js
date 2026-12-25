@@ -5,8 +5,9 @@ import { Router } from './route.js';
 import { Navigator } from './nav.js';
 import { RouteLine, Marker, Sign, handlebars } from './overlay.js';
 import { MapView } from './gestures.js';
-import { Labels, icon, setPictures } from './labels.js';
-import { Shops, shopKind, shopPictures } from './shops.js';
+import { Labels, icon } from './labels.js';
+import { shopKind } from './shops.js';
+import { Venues, Cutaway } from './venues.js';
 import { toWorld, dist, clamp, lerp, angleDiff, heading } from './geo.js';
 import { t, nameOf, noteOf, useOf, metres, plain, lang, setLang, store } from './i18n.js';
 
@@ -19,7 +20,7 @@ const ARROWS = {
 
 async function start() {
   let renderer;
-  try { renderer = new THREE.WebGLRenderer({ canvas: $('map'), antialias: true, powerPreference: 'high-performance' }); }
+  try { renderer = new THREE.WebGLRenderer({ canvas: $('map'), antialias: true, stencil: true, powerPreference: 'high-performance' }); }
   catch { return fail('noGl'); }
   let map;
   try { map = await loadMap(p => { $('bar').value = p * 0.8; }); }
@@ -28,8 +29,10 @@ async function start() {
 
   const world = new World(map), scene = world.scene;
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 9000); scene.add(camera);
-  renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false;
-  let quality = Math.min(devicePixelRatio, 2);
+  renderer.localClippingEnabled = true; renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false;
+  // Sharp when the map rests, a little softer while it moves, which keeps the movement smooth.
+  let quality = Math.min(devicePixelRatio, 2), moving = false, movedAt = 0;
+  const pixels = () => moving ? Math.min(quality, 1.5) : quality;
 
   const config = map.config, begin = toWorld(config.start.at);
   const nav = new Navigator(world, { ...begin, heading: config.start.heading * RAD });
@@ -91,7 +94,7 @@ async function start() {
       const lean = drive ? 0.11 : 0.06;
       camera.position.set(nav.pos.x - Math.sin(nav.heading) * (drive ? 0.6 : 0), eye, nav.pos.z + Math.cos(nav.heading) * (drive ? 0.6 : 0));
       camera.rotation.set(-lean + s.pitch, -h, 0, 'YXZ');
-      camera.near = 0.1; camera.far = 1750;
+      camera.near = 0.1; camera.far = 1150;
       world.follow(camera, { x: nav.pos.x + Math.sin(h) * 90, z: nav.pos.z - Math.cos(h) * 90 }, 170);
       line.update(now / 1000, drive ? 1.8 : 1.1, nav.running ? nav.at - 1 : 0, false);
     }
@@ -104,12 +107,16 @@ async function start() {
 
   // ---------- text on the map ----------
   for (const p of map.places) p.shop = shopKind(p);
-  setPictures(shopPictures(new Set(map.places.map(p => p.shop))));
   const labels = new Labels($('labels'), d => choose(d), world);
   function buildLabels() {
     const items = [], roof = p => { const b = world.buildingAt(p); return b ? b.height : 0; };
-    for (const p of map.places) { p.roof = roof(p); if (p.inside?.startsWith('Vincom')) continue; const at = world.streetSide(p); p.pin = at || { x: p.x, z: p.z }; p.pinRoof = at ? 0 : p.roof;
-      items.push({ type: 'place', data: p, ...p.pin, y: p.pinRoof + (at ? 7.5 : 0.5), rank: 50 + (p.data_confidence || 0), far: 1500, near: 130, pick: true }); }
+    for (const p of map.places) {
+      const v = p.venue, mall = p.inside?.startsWith('Vincom'); p.roof = roof(p);
+      // The pin stands in front of the shop, just above its sign.
+      p.pin = v ? { x: v.x + v.nx, z: v.z + v.nz } : { x: p.x, z: p.z }; p.pinRoof = v ? v.y : p.roof;
+      if (mall && !v) continue;
+      items.push({ type: 'place', data: p, ...p.pin, y: v ? v.y + 5.2 : p.pinRoof + 0.5, rank: (mall ? 30 : 50) + (p.data_confidence || 0), far: mall ? 260 : 1500, near: 130, pick: true });
+    }
     for (const l of map.landmarks) {
       const site = l.kind === 'construction_site', cluster = l.kind === 'tower_cluster', lake = l.kind === 'lake', crane = site && map.areas.find(a => a.id === l.osm_id)?.crane;
       if (crane) Object.assign(l, crane);
@@ -133,20 +140,12 @@ async function start() {
     for (const r of map.roads) if (r.name && !r.walkOnly) for (let i = 1; i < r.pts.length; i++) { const l = dist(r.pts[i - 1], r.pts[i]); if (l > (roads.get(r.name)?.l || 25)) roads.set(r.name, { l, a: r.pts[i - 1], b: r.pts[i] }); }
     for (const [name, { a, b }] of roads) items.push({ type: 'road', data: { name }, x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, y: 0, rank: 10, far: 900 });
     for (const a of map.areas) if (a.name && a.kind === 'water' && !lakes.has(a.id)) { const c = a.outer.reduce((m, p) => ({ x: m.x + p.x / a.outer.length, z: m.z + p.z / a.outer.length }), { x: 0, z: 0 }); items.push({ type: 'water', data: a, ...c, y: 0, rank: 30, far: 3000 }); }
-    spread(items); labels.set(items);
-  }
-  // Several places at one address share a point. Set their pins side by side, off the road and outside buildings where there is room.
-  function spread(items) {
-    const done = [], apart = p => !done.some(o => Math.hypot(o.x - p.x, o.z - p.z) < 7), off = p => { const r = world.roadNear(p, 20); return !r || r.d > r.road.width / 2 + 0.8; };
-    for (const i of items.filter(i => i.type === 'place' && !i.data.pinRoof)) {
-      const spots = Array.from({ length: 40 }, (_, k) => ({ x: i.x + Math.cos(k * 2.4) * 3 * Math.sqrt(k), z: i.z + Math.sin(k * 2.4) * 3 * Math.sqrt(k) })).filter(p => apart(p) && !world.buildingAt(p));
-      Object.assign(i, spots.find(off) || spots[0]);
-      i.data.pin = { x: i.x, z: i.z }; done.push(i);
-    }
+    labels.set(items);
   }
   const buildings = [];
   buildLabels();
-  const shops = new Shops(world, map.places);
+  const venues = new Venues(world, map.places), cutaway = new Cutaway(world);
+  venues.onReady = () => wake();
 
   // ---------- list and place card ----------
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
@@ -188,8 +187,10 @@ async function start() {
     if (s.mode === 'nav') return;
     s.dest = p; s.mode = 'preview'; $('search').blur(); resize('low');
     sign.g.visible = true;
+    // Already in front of the shop: stay there, only the card opens.
+    const here = s.view === 'above' && p.pin && view.at.d < 120 && Math.hypot(p.pin.x - view.at.x, p.pin.z - view.at.z) < 40;
     if (s.view !== 'above') setView('above');
-    plan(); paint(); overview();
+    plan(); paint(); if (!here) overview();
   }
   function overview() { const r = nav.route; fit([nav.pos, s.dest, ...(r ? r.pts : [])]); }
   function clear() { s.mode = 'browse'; s.dest = null; s.pending = false; sign.g.visible = false; useRoute(null); resize(s.cat === 'all' && !$('search').value ? 'low' : 'mid'); times = null; paint(); }
@@ -219,9 +220,9 @@ async function start() {
     if (p.status && p.status !== 'built') more.append(el('p', 'note', t(p.kind === 'construction_site' ? 'site' : 'unfinished')));
     if (p.location_confidence === 'approximate') more.append(el('p', 'note', t('approx') + (p.location_note ? `. ${noteOf(p.location_note)}` : '')));
     more.append(info); if (!gps) more.append(el('p', 'tip', t('holdTip')));
-    card.append(go);
-    if (tours.has(p.id)) { const v = el('a', 'tour', t('tour')); v.href = 'tour/index.html#' + encodeURIComponent(p.id); card.append(v); }
-    card.append(more);
+    if (p.venue) more.prepend(el('p', 'note', t(p.photo ? 'byPhoto' : 'drawn')));
+    if (tours.has(p.id)) { const v = el('a', 'tour', t('tour')); v.href = 'tour/index.html#' + encodeURIComponent(p.id); more.append(v); }
+    card.append(go, more);
   }
 
   // ---------- navigation ----------
@@ -312,7 +313,7 @@ async function start() {
     low = wide() && !nav ? 24 : h + (wide() ? 14 : 0);
     body.style.setProperty('--dock', low + 'px'); body.style.setProperty('--topdock', (nav ? $('turn').offsetHeight + 22 : s.mode === 'browse' ? 122 : 74) + 'px');
     shift = { x: wide() && !nav && s.view === 'above' ? 190 : 0, y: s.view === 'drive' ? 40 : wide() ? 0 : Math.max(0, low / 2 - (nav ? 70 : 40)) };
-    renderer.setPixelRatio(quality); renderer.setSize(W, H, false); camera.aspect = W / H; wake();
+    renderer.setPixelRatio(pixels()); renderer.setSize(W, H, false); camera.aspect = W / H; wake();
   }
   new ResizeObserver(layout).observe(body);
   // Drag the panel by its handle or heading, or tap the handle to open and close it.
@@ -357,22 +358,44 @@ async function start() {
   // Day or night follows the theme of the device or the page.
   const dark = matchMedia('(prefers-color-scheme: dark)');
   let night = null;
-  const theme = () => { const want = document.documentElement.dataset.theme, n = want ? want === 'dark' : dark.matches; if (n !== night) { night = n; world.setNight(n); wake(); } };
+  const theme = () => { const want = document.documentElement.dataset.theme, n = want ? want === 'dark' : dark.matches; if (n !== night) { night = n; world.setNight(n); venues.night(n); wake(); } };
   dark.addEventListener('change', theme); new MutationObserver(theme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); theme();
 
   // ---------- main loop ----------
   let last = performance.now(), frames = 0, slow = 0, paintAt = 0;
+  // The shops close by, and which way the camera should look at them.
+  let faced = null, eyeAt = '';
+  function shopFrame(now) {
+    const above = s.view === 'above', at = above ? view.at : { x: nav.pos.x + Math.sin(nav.heading) * 26, z: nav.pos.z - Math.cos(nav.heading) * 26, d: 90 };
+    const key = [...camera.position.toArray(), ...camera.rotation.toArray().slice(0, 3)].map(n => n.toFixed(3)).join();
+    if (key !== eyeAt) { eyeAt = key; movedAt = now; }
+    const still = now - movedAt > 160 || now < movedAt, busy = view.touching || !still;
+    if (venues.update(camera, at, at.d, now, still) || venues.changed) { venues.changed = false; labels.next = 0; wake(500); }
+    cutaway.update(camera, at, above && at.d < 130);
+    if (moving !== (!still && quality > 1.5)) { moving = !moving; renderer.setPixelRatio(pixels()); if (moving) wake(500); }
+    // Coming close from behind: once the fingers let go, turn to the front of the nearest shop. Only once for each shop.
+    if (!above || at.d > 75) { faced = null; return; }
+    if (busy || view.flight || view.glide || now - movedAt < 260) return;
+    const aim = view.ground(W / 2, H * 0.42) || at, turn = v => Math.abs(angleDiff(at.b, Math.atan2(-v.nx, v.nz)));
+    const close = venues.list.map(p => ({ p, d: Math.hypot(p.venue.x + p.venue.nx * 3 - aim.x, p.venue.z + p.venue.nz * 3 - aim.z) })).filter(q => q.d < 40).sort((a, b) => a.d - b.d);
+    // A shop front that is already in view is good enough.
+    const near = close.find(q => q.d < close[0].d + 7 && turn(q.p.venue) < 1) || close[0];
+    if (!near || near.p === faced) return;
+    faced = near.p;
+    const v = near.p.venue;
+    if (turn(v) >= 1) flyTo({ x: v.x + v.nx * 3, z: v.z + v.nz * 3 }, Math.max(at.d, 26), Math.atan2(-v.nx, v.nz), Math.max(at.tilt, 1.15), 900);
+  }
   function frame(now, force) {
     const dt = Math.min((now - last) / 1000, 0.1); last = now;
     if (!force && !nav.running && nav.source !== 'gps' && now > awake) return;
     nav.update(dt);
     if (s.dest) sign.text(nameOf(s.dest), metres(nav.running ? nav.left + nav.route.lastLeg : nav.route ? nav.route.length + nav.route.lastLeg : dist(nav.pos, s.dest)));
-    cameraFrame(dt, now); shops.update(s.view === 'above', view.at.d);
+    cameraFrame(dt, now); shopFrame(now);
     if (world.shadowDirty) { renderer.shadowMap.needsUpdate = true; world.shadowDirty = false; }
     renderer.render(scene, camera); paintLegend();
     const clearBoxes = [];
     if (s.dest) { const v = sign.sprite.getWorldPosition(new THREE.Vector3()).project(camera), w = sign.sprite.scale.x / (2 * Math.tan(camera.fov / 2 * RAD) * camera.position.distanceTo(sign.g.position)) * H; if (v.z < 1) { const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H; clearBoxes.push([x - w / 2, y - w * 0.375, x + w / 2, y]); } }
-    labels.update(camera, W, H, s.view === 'above', s.dest, clearBoxes, now, view.at.d);
+    labels.live = p => venues.shown(p); labels.update(camera, W, H, s.view === 'above', s.dest, clearBoxes, now, view.at.d);
     if (nav.running && now - paintAt > 120) { paintAt = now; paintRide(); }
     // Slow device: draw fewer pixels first, then drop shadows.
     if (!force && dt < 0.1) { frames++; slow = lerp(slow, dt, 0.05); if (frames > 90 && slow > 0.036) { frames = 0; if (quality > 1) { quality = Math.max(1, quality * 0.7); layout(); } else if (world.sun.castShadow) world.sun.castShadow = false; } }

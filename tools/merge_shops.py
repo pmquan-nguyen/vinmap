@@ -24,6 +24,11 @@ rows = ",\n".join(json.dumps(models[i], ensure_ascii=False, separators=(",", ":"
 ids = [i for i in places if i in models or i in done]
 (root / "tour/ids.json").write_text(json.dumps(ids) + "\n")
 print(len(ids), "of", len(places), "places can be visited")
+# Room sizes for the map, which sets each shop into the wall of its building: width, depth, height, and 1 if made after photos.
+size = {m["id"]: [m["shell"]["w"], m["shell"]["d"], round(m["shell"].get("h", 3.1) + m["shell"].get("step", 0.15), 2), 0 if m["basis"] == "illustrative" else 1] for m in [*models.values(), *photos]}
+for i, w, d in re.findall(r"place: '([^']+)'.*?room: \{ w: ([\d.]+), d: ([\d.]+)", (root / "tour/js/shops.js").read_text()):
+    size[i] = [float(w), float(d), 3.2, 1]
+(root / "data/shops.json").write_text(json.dumps({i: size[i] for i in ids}, separators=(",", ":")) + "\n")
 for i, p in places.items():
     if i not in ids:
         print("no model yet:", i, p["name"])

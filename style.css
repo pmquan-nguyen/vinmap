@@ -114,3 +114,5 @@ body[data-size=tall]:not([data-mode=nav]) #tools { visibility: hidden }
 .use.lab { --use: #e57a6f } .use.classroom { --use: #6f83dd } .use.library { --use: #f0bf45 } .use.office { --use: #4fb783 } .use.canteen { --use: #a77bd8 }
 .use.dormitory { --use: #5aa9e6 } .use.sports { --use: #3fa9ad } .use.hotel { --use: #e07fb4 }
 .lb.mini span:not(.ic) { visibility: hidden } .lb.mini::before { right: auto; width: 44px } .lb.behind[data-on="1"] { opacity: .8 }
+.lb.place > span:not(.ic) { position: relative } .lb .tag { position: absolute; left: 0; top: 100%; font-size: 11px; font-weight: 600; color: light-dark(#44525f, #c3cedb); opacity: 0 } .lb.live .tag { opacity: 1 }
+.lb.plate:not(.mini) { background: var(--red); color: #fff; text-shadow: none; font-size: 19px; font-weight: 800; padding: 6px 16px 6px 6px; border-radius: 26px; box-shadow: 0 0 0 2.5px #fff, 0 3px 12px #0006 } .lb.plate:not(.mini) .tag { position: static; display: block; color: #ffe27a; opacity: 1; font-size: 12px } .lb.plate:not(.mini) .ic { box-shadow: none } .lb.plate:not(.mini) .ic::after { top: 41px }

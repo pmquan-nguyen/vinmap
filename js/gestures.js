@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { angleDiff, clamp, lerp } from './geo.js';
 
-const MIN = 80, MAX = 3200, FLAT = 0.02, STEEP = 1.25;
+const CLOSE = 170, FRONT = 1.27, MIN = 16, MAX = 3200, FLAT = 0.02, STEEP = 1.36;
 const SLOP = 9, TWIST = 0.16, HOLD = 550, DOUBLE = 300;
 
 export class MapView extends EventTarget {
@@ -69,7 +69,13 @@ export class MapView extends EventTarget {
     if (a && b) { this.at.x += a.x - b.x; this.at.z += a.z - b.z; this.keepIn(); this.place(); }
     this.say('change');
   }
-  zoom(k) { this.at.d = clamp(this.at.d * k, MIN, MAX); }
+  // Coming close also lowers the camera, so that shop fronts can be seen. Going away again brings the old angle back.
+  zoom(k) {
+    const v = this.at, near = d => clamp((CLOSE - d) / (CLOSE - 45), 0, 1), t0 = near(v.d); v.d = clamp(v.d * k, MIN, MAX); const t1 = near(v.d);
+    if (!t0) this.rest = v.tilt;
+    if (t1 > t0 && v.tilt < FRONT) v.tilt = lerp(v.tilt, FRONT, (t1 - t0) / (1 - t0));
+    if (t1 < t0 && v.tilt > (this.rest ?? 0.8)) v.tilt = lerp(v.tilt, this.rest ?? 0.8, (t0 - t1) / t0);
+  }
   turn(b) { this.at.b = angleDiff(0, this.at.b + b); }
   lean(t) { this.at.tilt = clamp(this.at.tilt + t, FLAT, STEEP); }
 

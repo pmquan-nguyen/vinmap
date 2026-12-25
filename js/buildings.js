@@ -102,14 +102,15 @@ export function buildBuildings(world) {
 
   function shops(b, i, zone) {
     const v = VILLA[zone] || VILLA['San Hô'], foot = 4.2, top = b.height;
-    for (const s of sides(b.outer)) {
+    for (const [edge, s] of sides(b.outer).entries()) {
       if (s.l < 0.1) continue;
-      const front = s.l > 4 && world.roadNear({ x: (s.a.x + s.b.x) / 2 + s.nx * 3, z: (s.a.z + s.b.z) / 2 + s.nz * 3 }, 17), n = front ? Math.max(1, Math.round(s.l / 5.2)) : 1, step = s.l / n;
+      const shop = b.fronts?.[edge] || [], front = s.l > 4 && world.roadNear({ x: (s.a.x + s.b.x) / 2 + s.nx * 3, z: (s.a.z + s.b.z) / 2 + s.nz * 3 }, 17), n = front ? Math.max(1, Math.round(s.l / 5.2)) : 1, step = s.l / n;
       for (let k = 0; k < n; k++) {
         const id = Math.floor(Math.abs(s.a.x * 3 + s.a.z * 5)) + k, wall = slot(v.walls[id % 3]);
         panel(front ? 'shop' : 'house', s, k * step, (k + 1) * step, 0, foot, wall, 1);
         panel('house', s, k * step, (k + 1) * step, foot, top, wall);
-        if (front && step > 3) {
+        // A shop with a model of its own has its own sign and awning.
+        if (front && step > 3 && !shop.some(([f, t]) => f < (k + 1) * step - 0.3 && t > k * step + 0.3)) {
           const at = (d, o, y) => [s.a.x + s.dx * d + s.nx * o, y, s.a.z + s.dz * d + s.nz * o], x0 = k * step + 0.25, x1 = (k + 1) * step - 0.25;
           quad(solid.tile(s.a), [at(x0, 1.5, foot - 0.75), at(x1, 1.5, foot - 0.75), at(x1, 0, foot), at(x0, 0, foot)], slot('awn' + (id * 7 + (id >> 2)) % 6));
         }
@@ -192,8 +193,8 @@ export function buildBuildings(world) {
     m.stand = at;
     decorate(solid.tile(at), { center: at, height: 0 }, m, { wall: slot('lm' + m.id + 'w'), top: slot('lm' + m.id + 'r'), slot });
   }
-  for (const k in B) world.emit(B[k], mats[k], { cast: true });
-  world.emit(solid, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { cast: true });
+  for (const k in B) world.emit(B[k], mats[k], { cast: true, solid: true });
+  world.emit(solid, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { cast: true, solid: true });
   namePlates(world, plates);
   towerSigns(world);
 }
@@ -232,7 +233,7 @@ function towerSigns(world) {
     for (const p of [[[56, 34], [150, 34], [256, 196], [256, 262]], [[456, 34], [362, 34], [256, 196], [256, 262]], [[186, 34], [232, 34], [256, 84], [280, 34], [326, 34], [256, 150]]]) { g.beginPath(); p.forEach(q => g.lineTo(...q)); g.closePath(); g.stroke(); g.fill(); }
     g.font = '800 84px "Be Vietnam Pro", "Segoe UI", sans-serif'; g.textAlign = 'center'; g.strokeText('VINFAST', 256, 356, 480); g.fillText('VINFAST', 256, 356, 480);
   });
-  world.emit(b, new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.2, side: THREE.DoubleSide }));
+  world.emit(b, new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.2, side: THREE.DoubleSide }), { solid: true });
 }
 
 // Tower names on the walls: large near the roof, small above the entrance.
@@ -249,5 +250,5 @@ function namePlates(world, plates) {
     const u0 = (i % cols) / cols, u1 = u0 + 1 / cols, v1 = 1 - Math.floor(i / cols) / rows, v0 = v1 - 1 / rows, hh = w / 4;
     quad(b.tile(s.a), [at(m - w / 2, y), at(m + w / 2, y), at(m + w / 2, y + hh), at(m - w / 2, y + hh)], world.slot('mark'), [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]);
   }
-  world.emit(b, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+  world.emit(b, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }), { solid: true });
 }
