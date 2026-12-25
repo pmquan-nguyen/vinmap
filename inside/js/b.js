@@ -3,7 +3,7 @@
 import * as hall from './b-hall.js';
 
 export default {
-  name: 'Tòa B', title: 'Tòa B, Hội trường', size: { w: 42, d: 65 }, named: true, floors: { 1: [hall.floor1] }, links: [],
+  name: 'Tòa B', title: 'Tòa B, Hội trường', size: { w: 42, d: 65 }, named: true, pane: '#dfe8ec', floors: { 1: [hall.floor1] }, links: [],
   words: ['Dựng theo ảnh, kích thước phỏng đoán', 'Phỏng đoán, chưa có ảnh'],
   about: [
     ['Theo ảnh', 'Sân khấu, màn hình, dãy ghế đỏ, vòm tường và trần của khán phòng dựng theo ảnh tham quan của VinUni.'],
