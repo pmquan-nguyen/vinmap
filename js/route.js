@@ -99,11 +99,11 @@ export class Router {
   // Dijkstra over nodes. `cost` decides the route and includes the private-way charge;
   // `time` is the honest travel time. Turns add a few seconds for a motorbike.
   search(start, goalNodes) {
-    const n = this.nodes.length, cost = new Float64Array(n).fill(Infinity), time = new Float64Array(n), prev = new Array(n), heap = new Heap();
-    const seed = (id, c, from) => { if (c < cost[id]) { cost[id] = time[id] = c; prev[id] = { from: -1, h: heading(start, this.nodes[id]), s: start.s }; heap.push(c, id); } };
+    const n = this.nodes.length, cost = new Float64Array(n).fill(Infinity), time = new Float64Array(n), len = new Float64Array(n), prev = new Array(n), heap = new Heap();
+    const seed = (id, l) => { const c = l / start.s.v; if (c < cost[id]) { cost[id] = time[id] = c; len[id] = l; prev[id] = { from: -1, h: heading(start, this.nodes[id]), s: start.s }; heap.push(c, id); } };
     const { s, t } = start;
-    if (s.fwd) seed(s.b, (1 - t) * s.len / s.v);
-    if (s.back) seed(s.a, t * s.len / s.v);
+    if (s.fwd) seed(s.b, (1 - t) * s.len);
+    if (s.back) seed(s.a, t * s.len);
     const left = goalNodes && new Set(goalNodes);
     while (heap.size) {
       const [c, id] = heap.pop();
@@ -115,28 +115,30 @@ export class Router {
         const delay = this.mode === 'foot' ? 0 : turn > 2.6 ? 25 : turn > 0.9 ? 4 : 0;
         const secs = e.s.len / e.s.v + delay;
         const k = c + secs + (this.gate.get(e.to) === 'private' ? PRIVATE_COST : 0) + (e.s.private ? secs * 4 : 0);
-        if (k < cost[e.to]) { cost[e.to] = k; time[e.to] = time[id] + secs; prev[e.to] = { from: id, h, s: e.s }; heap.push(k, e.to); }
+        if (k < cost[e.to]) { cost[e.to] = k; time[e.to] = time[id] + secs; len[e.to] = len[id] + e.s.len; prev[e.to] = { from: id, h, s: e.s }; heap.push(k, e.to); }
       }
     }
-    return { cost, time, prev };
+    return { cost, time, len, prev };
   }
 
   finish(start, goal, res) {
     const opts = [], g = goal.s;
     if (g === start.s && (goal.t >= start.t ? g.fwd : g.back))
-      { const c = Math.abs(goal.t - start.t) * g.len / g.v; opts.push({ c, secs: c, node: -1 }); }
-    const add = (node, share) => { const c = share * g.len / g.v; opts.push({ c: res.cost[node] + c, secs: res.time[node] + c, node }); };
+      { const l = Math.abs(goal.t - start.t) * g.len; opts.push({ c: l / g.v, secs: l / g.v, metres: l, node: -1 }); }
+    const add = (node, share) => { const c = share * g.len / g.v; opts.push({ c: res.cost[node] + c, secs: res.time[node] + c, metres: res.len[node] + share * g.len, node }); };
     if (g.fwd) add(g.a, goal.t);
     if (g.back) add(g.b, 1 - goal.t);
     return opts.filter(o => isFinite(o.c)).sort((a, b) => a.c - b.c)[0] || null;
   }
 
-  // Travel time in seconds from p to each target; null where no road gets there.
-  timesTo(p, targets) {
-    const start = this.snap(p);
-    if (!start) return targets.map(() => null);
-    const res = this.search(start);
-    return targets.map(q => { const g = this.snap(q), f = g && this.finish(start, g, res); return f ? f.secs : null; });
+  // One search from p, then the way to any target: { secs, metres } along the roads, the same as route() gives, or null
+  // where no road gets there. Each target is worked out when it is first asked for.
+  from(p) {
+    const start = this.snap(p), res = start && this.search(start), known = new Map();
+    return q => {
+      if (!known.has(q)) { const g = start && this.snap(q), f = g && this.finish(start, g, res); known.set(q, f ? { secs: f.secs, metres: f.metres } : null); }
+      return known.get(q);
+    };
   }
 
   route(from, to) {

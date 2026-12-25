@@ -16,6 +16,7 @@ import { Compass } from './compass.js';
 import { readHours, openState, clockOf, weekRows, vietnamNow } from './hours.js';
 import { readPoint } from './find.js';
 import { Assistant } from './assistant.js';
+import { index, matcher, isQuestion, areaIn, ZONES } from './search.js';
 import { Regions } from './regions.js';
 import { toLonLat, toWorld, dist, clamp, lerp, angleDiff, heading } from './geo.js';
 import { t, nameOf, noteOf, useOf, metres, plain, lang, setLang, store } from './i18n.js';
@@ -52,14 +53,14 @@ async function start() {
   const line = new RouteLine(scene), marker = new Marker(scene), sign = new Sign(scene), bars = handlebars(), rider = new Rider(scene), sound = new Sound(store.get('sound') !== '0'), tilt = new Tilt(), compass = new Compass();
   bars.position.set(0, -0.44, -0.78); camera.add(bars);
 
-  const s = { view: 'above', mode: 'browse', vehicle: store.get('vehicle') === 'foot' ? 'foot' : 'motorbike', dest: null, moved: false, cat: 'all', yaw: 0, pitch: 0, routes: {}, voice: store.get('voice') === '1', bend: 0, hands: 0, arrows: false };
-  let W = 1, H = 1, shift = { x: 0, y: 0 }, slid = { x: 0, y: 0 }, awake = 0, times = null;
+  const s = { view: 'above', mode: 'browse', vehicle: store.get('vehicle') === 'foot' ? 'foot' : 'motorbike', dest: null, moved: false, finding: false, asked: null, cat: 'all', area: null, yaw: 0, pitch: 0, routes: {}, voice: store.get('voice') === '1', bend: 0, hands: 0, arrows: false };
+  let W = 1, H = 1, shift = { x: 0, y: 0 }, slid = { x: 0, y: 0 }, awake = 0, ways = null;
   const wake = (ms = 600) => { awake = Math.max(awake, performance.now() + ms); };
 
   // ---------- views ----------
   const view = new MapView(camera, $('stage'), world.bounds);
   view.addEventListener('change', e => wake((e.detail || 0) + 800));
-  view.addEventListener('touch', () => { s.held = true; $('search').blur(); if (s.mode === 'browse' && size() === 'tall') resize('low'); if (s.legend) { s.legend = false; paintLegend(); } wake(); });
+  view.addEventListener('touch', () => { s.held = true; $('search').blur(); if (s.mode === 'browse' && s.finding) { if (!$('search').value.trim()) leave(); else if (size() === 'tall') resize('low'); } if (s.legend) { s.legend = false; paintLegend(); } wake(); });
   view.addEventListener('tap', () => { if (s.mode === 'browse' && size() === 'mid') resize('low'); });
   view.addEventListener('pick', e => { if (s.mode !== 'nav') choose(e.detail.pick); });
   view.addEventListener('look', ({ detail: { dx, dy } }) => { if (rider.busy) return; s.yaw = clamp(s.yaw - dx * 0.004, -2.6, 2.6); s.pitch = clamp(s.pitch + dy * 0.003, -0.6, 0.9); wake(); });
@@ -74,7 +75,7 @@ async function start() {
   }
   function startHere() {
     const p = s.dest, back = s.before;
-    nav.pos = { x: p.x, z: p.z }; s.moved = true; times = null; toast(t('moved')); if (back) choose(back); else clear();
+    nav.pos = { x: p.x, z: p.z }; s.moved = true; ways = null; toast(t('moved')); if (back) choose(back); else clear();
   }
 
   const flyTo = (target, d, b, tilt = 0.9, ms = 900) => view.fly({ x: target.x, z: target.z, d, b, tilt }, calm.matches ? 0 : ms);
@@ -156,14 +157,14 @@ async function start() {
   const withGps = then => assistant.consent(nav.watch != null || store.get('gpsOk') === '1', asked => { if (asked) store.set('gpsOk', '1'); then(); });
   // Turning it off also forgets where the person was and that they agreed.
   function gpsOff() {
-    nav.stopGps(); compass.stop(); s.located = s.pending = false; nav.speed = 0; store.set('gpsOk', '0'); nav.pos = { x: begin.x, z: begin.z }; s.moved = false; times = null; assistant.lock(false);
+    nav.stopGps(); compass.stop(); s.located = s.pending = false; nav.speed = 0; store.set('gpsOk', '0'); nav.pos = { x: begin.x, z: begin.z }; s.moved = false; ways = null; assistant.lock(false);
     if (s.dest) plan(); paint(); wake();
   }
   const toggleGps = () => nav.watch != null ? gpsOff() : withGps(() => { toast(t('gpsWait'), 20000); compass.start(); nav.startGps(); });
   const startName = () => t(nav.source === 'gps' ? 'me' : s.moved ? 'chosen' : 'campus');
 
   // ---------- text on the map ----------
-  const describe = p => { p.shop = shopKind(p); p.week = readHours(p.opening_hours); };
+  const describe = p => { p.shop = shopKind(p); p.week = readHours(p.opening_hours); if (/^(https?:|unnamed$)/i.test(p.address)) p.address = ''; };
   map.places.forEach(describe);
   const labels = new Labels($('labels'), d => choose(d), world);
   function buildLabels() {
@@ -214,29 +215,30 @@ async function start() {
   // Places people name in a question, such as "VinUni", "Vincom" or "S2.05".
   const spots = [];
   function fillSpots() {
-    spots.length = 0; spots.push({ names: ['VinUni', 'VinUniversity', 'Vin Uni', 'trường VinUni', 'campus'], x: begin.x, z: begin.z });
+    spots.length = 0; spots.push({ names: ['VinUni', 'VinUniversity', 'Vin Uni', 'trường VinUni', 'campus'], x: begin.x, z: begin.z, place: map.landmarks.find(l => l.id === 'vinuni-tower') });
     const also = { 'vincom-mega-mall': ['Vincom', 'Mega Mall', 'mall'], 'vinuni-dorm': ['ký túc xá VinUni', 'ký túc xá', 'kí túc xá VinUni', 'kí túc xá', 'ktx', 'dorm'], 'vinuni-library': ['thư viện VinUni', 'thư viện'], technopark: ['TechnoPark', 'Techno Park'], 'salt-lake': ['biển hồ', 'hồ nước mặn'], vinmec: ['Vinmec'] };
     const short = n => [n, n.replace(/^(The|Sapphire) /, ''), ...n.split(/[()]/)].map(x => x.trim()).filter(x => x.length > 3);
-    for (const l of map.landmarks) spots.push({ names: [...new Set([...short(l.name || ''), ...short(l.name_en || ''), ...(also[l.id] || [])])], x: l.x, z: l.z });
-    for (const b of buildings) spots.push({ names: [...new Set(short(b.name))], x: b.x, z: b.z });
-    for (const q of streets) spots.push({ names: [q.name], x: q.x, z: q.z });
+    for (const l of map.landmarks) spots.push({ names: [...new Set([...short(l.name || ''), ...short(l.name_en || ''), ...(also[l.id] || [])])], x: l.x, z: l.z, place: l });
+    for (const b of buildings) spots.push({ names: [...new Set(short(b.name))], x: b.x, z: b.z, place: b });
+    for (const q of streets) spots.push({ names: [q.name], x: q.x, z: q.z, place: q });
     for (const zone of ['San Hô', 'Ngọc Trai', 'Hải Âu', 'Sao Biển']) { const own = streets.filter(q => q.name.startsWith(zone + ' ')); if (own.length) spots.push({ names: [zone], x: own.reduce((a, q) => a + q.x, 0) / own.length, z: own.reduce((a, q) => a + q.z, 0) / own.length }); }
     const middle = list => { const m = k => list.map(p => p[k]).sort((a, b) => a - b)[list.length >> 1]; return { x: m('x'), z: m('z') }; }, tq = map.places.filter(p => p.area === 'trau-quy');
     if (tq.length) spots.push({ names: ['Trâu Quỳ'], ...middle(tq) });
+    fillAreas();
   }
-  fillSpots();
   const assistant = new Assistant({
     places: map.places, spots, hours: p => hoursNow(p), openNow: p => p.week ? openState(p.week).open : null, here: () => nav.pos, startName, gpsOn: () => nav.watch != null, gps: toggleGps, foot: () => s.vehicle === 'foot', clock: n => clock(n), go: p => choose(p),
-    secsFrom: at => { const r = router(s.vehicle).timesTo(at, map.places); return new Map(map.places.map((p, i) => [p, r[i]])); },
-  });
-  $('helper').onclick = () => assistant.open();
+    wayFrom: at => router(s.vehicle).from(at), locked: () => { if (s.mode === 'browse' && s.finding && !s.asked) paintList(); },
+    // The map follows the answer, but never pulls away from a shop that was opened meanwhile.
+    shown: list => { labels.only = new Set(list); wake(); if (list.length && s.mode === 'browse') showFound(list); },
+  }, $('answer'));
   // The rest of the map comes later; one step of its building fits between two pictures.
   const regions = new Regions(world, () => new Promise(done => { wake(300); setTimeout(done, 24); }));
   regions.addEventListener('roads', ({ detail: r }) => {
     for (const k in routers) delete routers[k];
-    r.places.forEach(describe); addStreets(r.roads); times = null; buildLabels(); fillSpots();
+    r.places.forEach(describe); addStreets(r.roads); ways = null; buildLabels(); fillSpots();
     if (s.mode === 'preview' && !nav.route) { plan(); overview(); }
-    if (s.mode !== 'nav') paint(); wake();
+    if (s.mode !== 'nav') paint(); if (s.asked && s.mode === 'browse') assistant.again(); wake();
   });
   regions.addEventListener('built', () => { venues.list = map.places.filter(p => p.venue); buildLabels(); fillSpots(); if (s.mode === 'preview') paintCard(); wake(1500); });
   let lookAt = 0;
@@ -253,35 +255,118 @@ async function start() {
   // ---------- list and place card ----------
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
   const clock = secs => Math.max(1, Math.round(secs / 60)) + ' ' + t('min');
-  function refreshTimes() {
-    const r = router(s.vehicle).timesTo(nav.pos, map.places);
-    times = new Map(map.places.map((p, i) => [p, r[i]]));
+  // The way from the position to a place along the roads, { secs, metres } or null. Worked out again once the position has moved.
+  function wayTo(p) { if (ways?.mode !== s.vehicle) ways = { mode: s.vehicle, at: { ...nav.pos }, to: router(s.vehicle).from(nav.pos) }; return ways.to(p); }
+  const away = p => wayTo(p)?.metres ?? 1e9;
+  function showWay(e, p) { const w = wayTo(p); e.replaceChildren(...(w ? [el('b', '', metres(w.metres)), clock(w.secs)] : [])); }
+
+  // ---------- search ----------
+  // One box for both: keywords show the matching places and areas at once, a question goes to the AI when it is sent.
+  // What the words of a place are, kept for each language.
+  let known = new Map(), knownLang = '';
+  function wordsFor(p) {
+    if (knownLang !== lang) { known = new Map(); knownLang = lang; }
+    // Noodles and desserts are labelled with several dishes, so their label would show a bún shop to someone who wants phở.
+    const label = p.shop && !/noodle|dessert/.test(p.shop) ? t('k_' + p.shop) : '';
+    if (!known.has(p)) known.set(p, { kind: index(p.shop ? [t(p.category), label].join(' ') : ''), name: index([p.name, p.name_en].filter(Boolean).join(' ')), all: index([p.name, p.name_en, p.cuisine, p.address, p.inside, p.use_vi, p.use_en, p.shop && areaName(areaOf(p)), t(p.category), label].filter(Boolean).join(' | ')) });
+    return known.get(p);
   }
+  let centres = [];
+  function fillAreas() {
+    const mean = list => ({ x: list.reduce((a, q) => a + q.x, 0) / list.length, z: list.reduce((a, q) => a + q.z, 0) / list.length });
+    centres = ZONES.map(z => [z, streets.filter(q => q.name.startsWith(z + ' '))]).filter(([, l]) => l.length).map(([id, l]) => ({ id, ...mean(l) }));
+    for (const l of map.landmarks) if (l.kind === 'tower_cluster') centres.push({ id: { 'sapphire-1': 'S1', 'sapphire-2': 'S2' }[l.id] || l.id, x: l.x, z: l.z, place: l });
+    known = new Map();
+  }
+  const areaOf = p => areaIn(p) || centres.map(c => ({ id: c.id, d: dist(c, p) })).filter(c => c.d < 450).sort((a, b) => a.d - b.d)[0]?.id || '';
+  const areaName = id => { const c = centres.find(c => c.id === id); return c?.place && !/^S\d$/.test(id) ? nameOf(c.place) : /^S\d$|^trau/.test(id) ? t(id.toLowerCase()) : id; };
+
+  function find(q) {
+    const run = loose => {
+      const m = matcher(q, loose), tier = p => { const w = wordsFor(p), name = m(w.name);
+        // Someone looking for "cà phê" wants the nearest one, whether or not its name says so.
+        return m(w.kind) === 2 ? 3 : name ? [p.name, p.name_en].some(n => n && index(n).words.join(' ') === exact) ? 4 : name + 1 : m(w.all) ? 1 : 0; };
+      const pick = list => list.map(p => ({ p, n: tier(p) })).filter(r => r.n);
+      return { food: pick(map.places.filter(p => s.cat === 'all' || p.category === s.cat)), other: s.cat === 'all' ? pick([...map.landmarks, ...buildings, ...streets]) : [] };
+    };
+    const exact = index(q).words.join(' '); let r = s.cat === 'all' ? run(false) : { food: map.places.filter(p => p.category === s.cat).map(p => ({ p, n: 1 })), other: [] };
+    if (!r.food.length && !r.other.length) r = run(true);
+    r.food.sort((a, b) => b.n - a.n || away(a.p) - away(b.p)); r.other = r.other.sort((a, b) => b.n - a.n).slice(0, 14);
+    return r;
+  }
+  function row(p) {
+    const b = el('button', 'row' + (p.shop ? '' : ' other')), box = el('div'), e = el('em'); b.innerHTML = icon(p.category, p.shop);
+    box.append(el('b', '', nameOf(p)), el('small', '', [useOf(p) || t(p.category), p.address].filter(Boolean).join(', ')));
+    if (p.week) { const h = hoursNow(p); box.append(el('small', 'hours ' + h.cls, h.word + (h.rest ? ' · ' + h.rest.replace(/ \(.*/, '') : ''))); }
+    showWay(e, p); e.place = p; b.append(box, e); b.onclick = () => choose(p); return b;
+  }
+  function askRow(q) {
+    const b = el('button', 'askai'), box = el('div'), label = el('b', '', t('askAi')); b.innerHTML = SPARK; b.disabled = assistant.locked;
+    box.append(label, el('small', '', assistant.locked ? t('moving') : q)); b.append(box); b.onclick = () => ask(q);
+    assistant.ready().then(({ ai }) => { if (!ai) label.textContent = t('askWords'); }); return b;
+  }
+  const SPARK = '<svg viewBox="0 0 24 24"><path d="M11 4l1.8 5.2L18 11l-5.2 1.8L11 18l-1.8-5.2L4 11l5.2-1.8zM18.5 15.5v5M16 18h5"/></svg>';
+  let found = { food: [], other: [], question: false };
   function paintList() {
-    // House and street numbers are written both as 6 and as 06.
-    const tidy = v => plain(v).replace(/(^|[^\d.])0+(?=\d)/g, '$1'), typed = readPoint($('search').value), q = tidy($('search').value.trim()), cats = ['all', ...new Set(map.places.map(p => p.category))];
-    if ($('chips').dataset.key !== lang + s.cat) {
-      $('chips').dataset.key = lang + s.cat;
-      $('chips').replaceChildren(...(map.places.length ? cats : []).map(c => { const b = el('button', '', t(c)); b.setAttribute('aria-pressed', c === s.cat); b.onclick = () => { s.cat = s.cat === c ? 'all' : c; labels.only = s.cat === 'all' ? null : s.cat; resize(s.cat === 'all' ? 'low' : 'mid'); $('rows').scrollTop = 0; paintList(); wake(); }; return b; }));
-    }
-    $('nearby').textContent = t(q ? 'results' : 'nearby');
-    if (!times) refreshTimes();
-    // A word of one or two letters, such as the M in "Tòa M", must match a whole word.
-    const hit = p => { const text = tidy([p.name, p.name_en, p.cuisine, p.address, p.inside, p.use_vi, p.use_en, t(p.category)].join(' ')), words = text.split(/[^a-z0-9.]+/); return q.split(/\s+/).every(w => w.length < 3 && !/\d/.test(w) ? words.some(x => x === w) || !w : text.includes(w)); };
-    const food = map.places.filter(p => (s.cat === 'all' || p.category === s.cat) && hit(p));
-    const named = p => { const n = tidy(nameOf(p)).replace(/^(duong|pho) /, ''); return !q ? 1 : n === q.replace(/^(duong|pho) /, '') ? -1 : n.includes(q) ? 0 : 1; };
-    food.sort((a, b) => named(a) - named(b) || (times.get(a) ?? 1e9) - (times.get(b) ?? 1e9));
-    const other = q && s.cat === 'all' ? [...map.landmarks, ...buildings, ...streets].filter(hit).sort((a, b) => named(a) - named(b)).slice(0, 14) : [];
-    const found = [...food.slice(0, 80), ...other]; if (q) found.sort((a, b) => named(a) - named(b));
-    $('rows').replaceChildren(...found.map(p => {
-      const b = document.createElement('button'), box = document.createElement('div'), n = document.createElement('b'), d = document.createElement('small');
-      b.className = 'row' + (map.places.includes(p) ? '' : ' other'); b.innerHTML = icon(p.category, p.shop);
-      n.textContent = nameOf(p); d.textContent = [useOf(p) || t(p.category), p.address].filter(Boolean).join(', '); box.append(n, d); if (p.week) { const h = hoursNow(p); box.append(el('small', 'hours ' + h.cls, h.word + (h.rest ? ' · ' + h.rest.replace(/ \(.*/, '') : ''))); } b.append(box);
-      if (times.get(p) != null) { const e = document.createElement('em'); e.textContent = clock(times.get(p)); b.append(e); }
-      b.onclick = () => choose(p); return b;
-    }));
-    if (typed) return paintTyped(typed);
-    if (!food.length && !other.length) { const e = document.createElement('p'); e.className = 'empty'; e.textContent = t(map.places.length || q ? 'none' : 'noPlaces'); $('rows').append(e); }
+    const q = $('search').value.trim(), typed = readPoint(q), open = s.mode === 'browse' && s.finding;
+    $('wipe').hidden = !s.finding; $('lang').hidden = s.finding;
+    if (!open) { if (!q) labels.only = null; return; }
+    $('rows').hidden = !!s.asked; $('answer').hidden = !s.asked; $('areas').hidden = true; $('basis').hidden = true;
+    if (s.asked) { $('nearby').textContent = s.asked; return; }
+    if (!q) return paintIdeas();
+    if (typed) { labels.only = new Set(); $('nearby').textContent = t('results'); return paintTyped(typed); }
+    found = find(q); const { other } = found, areas = new Map();
+    for (const { p } of found.food) { const id = areaOf(p); if (id) areas.set(id, [...(areas.get(id) || []), p]); }
+    if (!areas.has(s.area)) s.area = null;
+    const food = s.area ? found.food.filter(r => areaOf(r.p) === s.area) : found.food;
+    found.shown = food.map(r => r.p); found.question = isQuestion(q, [...found.food, ...other].some(r => r.n > 1)); labels.only = new Set(found.shown);
+    $('nearby').textContent = food.length ? t('shops', food.length) : t(found.question ? 'p_question' : 'results');
+    // The areas that have a match, nearest first. One tap shows only that area.
+    if (areas.size > 1) {
+      $('areas').hidden = false; $('areas').setAttribute('aria-label', t('areas'));
+      $('areas').replaceChildren(...[...areas].map(([id, list]) => ({ id, list, m: Math.min(...list.map(away)) })).sort((a, b) => a.m - b.m).map(({ id, list, m }) => {
+        const b = el('button'); b.append(el('b', '', areaName(id)), [t('shops', list.length), m < 1e9 && metres(m)].filter(Boolean).join(' · ')); b.setAttribute('aria-pressed', id === s.area);
+        b.onclick = () => { const x = $('areas').scrollLeft; s.area = s.area === id ? null : id; $('rows').scrollTop = 0; paintList(); $('areas').scrollLeft = x; if (!wide()) resize('mid'); showFound(); }; return b;
+      }));
+    } else $('areas').scrollLeft = 0;
+    if (food.length || other.length) paintBasis();
+    const rows = [...food.slice(0, 80), ...(s.area ? [] : other)].sort((a, b) => b.n - a.n)
+      .map(r => Object.assign(row(r.p), { exact: r.n === 4 }));
+    if (found.question) rows.unshift(askRow(q)); else if (!rows.length) rows.push(el('p', 'empty', t(map.places.length ? 'none' : 'noPlaces')));
+    if (!found.question && q.length > 2 && s.cat === 'all' && !rows.some(b => b.exact)) rows.push(askRow(q));
+    $('rows').replaceChildren(...rows);
+  }
+  // Before anything is typed: words to tap and questions to try.
+  function paintIdeas() {
+    labels.only = null; $('nearby').textContent = t('quick');
+    const chips = el('div', 'chips'), tries = el('div', 'tries'), title = el('h2', '', t('try')), link = el('button', 'link', t('privacy')); link.onclick = () => assistant.privacy();
+    for (const c of new Set(map.places.map(p => p.category))) { const b = el('button', '', t(c)); b.onclick = () => { s.cat = c; $('search').value = t(c); submit(); }; chips.append(b); }
+    for (const q of t('tries').split('|')) { const b = el('button', '', q); b.disabled = assistant.locked; b.onclick = () => { $('search').value = q; ask(q); }; tries.append(b); }
+    if (assistant.locked) tries.prepend(el('p', 'warn', t('moving')));
+    assistant.ready().then(({ ai }) => { if (!ai) title.textContent = t('tryWords'); });
+    $('rows').replaceChildren(chips, title, tries, link);
+  }
+  // Says where the distances start, because without a location that is the campus.
+  function paintBasis() {
+    const e = $('basis'); e.hidden = false; e.replaceChildren(t('basis', t(s.vehicle === 'foot' ? 'byFoot' : 'byBike'), startName()));
+    if (nav.watch == null) { const b = el('button', 'link', t('useMe')); b.onclick = toggleGps; e.append(' ', b); }
+  }
+  // Brings the matches that are close together onto the map.
+  function showFound(list = found.shown) { const by = [...list].sort((a, b) => away(a) - away(b)), at = by.slice(0, 10).filter(p => away(p) <= Math.max(1200, away(by[0]) * 1.6)).map(p => p.pin || p); if (at.length && s.view === 'above') fit(at.length > 1 ? at : [at[0], nav.pos]); }
+  function ask(q) { if (assistant.locked) return; s.asked = q; s.finding = true; $('search').blur(); paintList(); resize(wide() ? 'mid' : 'tall'); assistant.ask(q); }
+  // The search key: a question or something the map does not know goes to the AI, one clear match opens, several are shown on the map.
+  function submit() {
+    const q = $('search').value.trim(); if (!q || s.mode !== 'browse') return;
+    s.finding = true; paintList(); if (readPoint(q)) return $('rows').querySelector('.row')?.click();
+    const all = [...found.food, ...found.other], top = all.filter(r => r.n === 4);
+    if (found.question || !all.length && /\s/.test(q)) return ask(q);
+    if (all.length === 1 || top.length === 1) return choose((top[0] || all[0]).p);
+    $('search').blur(); resize(all.length ? 'mid' : 'tall'); showFound();
+  }
+  // The position has moved while results are open: new distances in the same rows, so nothing jumps under a finger.
+  function freshen() {
+    if (!ways || dist(ways.at, nav.pos) < 40) return; ways = null;
+    if (s.mode === 'browse' && s.finding && !s.asked) for (const e of $('rows').querySelectorAll('em')) if (e.place) showWay(e, e.place);
   }
   // Coordinates or a map link in the search box: one row that goes there, or the reason why it can't.
   function paintTyped(at) {
@@ -291,6 +376,7 @@ async function start() {
     const p = pointAt(w), b = el('button', 'row other'), box = el('div'); b.innerHTML = icon('point');
     box.append(el('b', '', t('goPoint', nameOf(p) || p.at)), el('small', '', nameOf(p) ? p.at : p.near ? t('nearTo', p.near) : t('point'))); b.append(box); b.onclick = () => choose(p); $('rows').replaceChildren(b);
   }
+  fillSpots();
   const titleOf = p => nameOf(p) || t(p.category);
   function plan() {
     s.routes = { motorbike: router('motorbike').route(nav.pos, s.dest), foot: router('foot').route(nav.pos, s.dest) };
@@ -309,7 +395,7 @@ async function start() {
     plan(); paint(); if (!here) overview();
   }
   function overview() { const r = nav.route; fit([nav.pos, s.dest, ...(r ? r.pts : [])]); }
-  function clear() { s.mode = 'browse'; s.dest = s.before = null; s.pending = false; sign.g.visible = false; useRoute(null); resize(s.cat === 'all' && !$('search').value ? 'low' : 'mid'); times = null; paint(); }
+  function clear() { s.mode = 'browse'; s.dest = s.before = null; s.pending = false; sign.g.visible = false; useRoute(null); s.finding = !!$('search').value.trim(); resize(s.finding ? 'mid' : 'low'); paint(); }
   // Places with a 3D model to visit. The tour is a page of its own, so the map loads only this list of ids.
   let tours = new Set();
   fetch('tour/ids.json').then(r => r.ok ? r.json() : []).then(ids => { tours = new Set(ids); if (s.mode === 'preview') paint(); }).catch(() => {});
@@ -412,10 +498,10 @@ async function start() {
       if (nav.fix.away > 400) return toast(t('gpsFar', metres(nav.fix.away)), 7000);
       plan(); if (!nav.route) return paint();
     }
-    assistant.close(); s.pending = false; s.mode = 'nav'; s.said = null; nav.rate = 1; nav.go(source); s.bend = 0; s.arrows = false; if (source === 'sim') { sound.open(); setTimeout(() => { if (playing()) backfire(3); }, 250); hearing(); }
+    s.pending = false; s.mode = 'nav'; s.said = null; nav.rate = 1; nav.go(source); s.bend = 0; s.arrows = false; if (source === 'sim') { sound.open(); setTimeout(() => { if (playing()) backfire(3); }, 250); hearing(); }
     setView(street()); lock(true);
   }
-  function finish() { nav.stop(); tilt.stop(); s.arrows = false; rider.stop(); sound.close(); $('search').value = ''; lock(false); clear(); setView('above'); flyTo(nav.pos, 420, nav.heading, 0.85, 0); }
+  function finish() { nav.stop(); tilt.stop(); s.arrows = false; rider.stop(); sound.close(); lock(false); wipe(); ways = null; clear(); setView('above'); flyTo(nav.pos, 420, nav.heading, 0.85, 0); }
   let screenLock = null;
   async function lock(on) { try { if (on) screenLock = await navigator.wakeLock?.request('screen'); else { await screenLock?.release(); screenLock = null; } } catch { /* not allowed here */ } }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { wake(); nav.refreshGps(); if (nav.running) lock(true); } });
@@ -424,9 +510,9 @@ async function start() {
   nav.addEventListener('gpsfix', e => {
     // Faster than a run: the finder stays locked until the phone has been slow for a few seconds.
     if (nav.speed > 3) { clearTimeout(slowed); slowed = 0; if (!assistant.locked) assistant.lock(true); } else if (assistant.locked && !slowed) slowed = setTimeout(() => { slowed = 0; assistant.lock(false); }, 6000);
-    wake(1500); $('gps').setAttribute('aria-pressed', 'true');
+    freshen(); wake(1500); $('gps').setAttribute('aria-pressed', 'true');
     if (s.pending) launch('gps');
-    else if (!s.located) { s.located = true; $('toast').hidden = true; if (s.mode !== 'nav') { times = null; if (s.dest) { plan(); overview(); } else flyTo(nav.fix, 420, bearingNow()); paint(); } }
+    else if (!s.located) { s.located = true; $('toast').hidden = true; if (s.mode !== 'nav') { ways = null; if (s.dest) { plan(); overview(); } else flyTo(nav.fix, 420, bearingNow()); paint(); if (s.asked && !s.dest) assistant.again(); } }
     if (e.detail.accuracy > 45 && performance.now() - (s.weak || -1e9) > 30000) { s.weak = performance.now(); toast(t('gpsWeak', Math.round(e.detail.accuracy))); }
   });
   nav.addEventListener('gpsfar', e => { if (nav.source !== 'sim') toast(t('gpsFar', metres(e.detail)), 7000); s.pending = false; nav.stopGps(); if (s.mode !== 'nav') paint(); });
@@ -531,41 +617,41 @@ async function start() {
   }
   function paint() {
     body.dataset.mode = s.mode; document.documentElement.lang = lang; document.title = t('title');
-    $('search').placeholder = t('search'); $('search').setAttribute('aria-label', t('search')); $('lang').textContent = lang === 'vi' ? 'EN' : 'VI'; $('lang').setAttribute('aria-label', t('lang')); $('nearby').textContent = t('nearby');
-    for (const [id, k] of [['back', 'back'], ['grip', 'more'], ['compass', 'compass'], ['colours', 'colours'], ['whole', 'whole'], ['centre', 'centre'], ['sound', 'sound'], ['eye', 'eyeTip'], ['goLeft', 'goLeft'], ['goRight', 'goRight']]) { $(id).setAttribute('aria-label', t(k)); $(id).title = t(k); }
-    $('gps').setAttribute('aria-label', t(nav.watch != null ? 'gpsStop' : 'gps')); $('gps').title = t('gps'); $('voice').setAttribute('aria-label', t('voice')); $('resume').lastElementChild.textContent = t('resume'); $('helper').lastElementChild.textContent = t('helper');
+    $('search').placeholder = t('search'); $('search').setAttribute('aria-label', t('search')); $('lang').textContent = lang === 'vi' ? 'EN' : 'VI'; $('lang').setAttribute('aria-label', t('lang'));
+    for (const [id, k] of [['back', 'back'], ['wipe', 'wipe'], ['grip', 'more'], ['compass', 'compass'], ['colours', 'colours'], ['whole', 'whole'], ['centre', 'centre'], ['sound', 'sound'], ['eye', 'eyeTip'], ['goLeft', 'goLeft'], ['goRight', 'goRight']]) { $(id).setAttribute('aria-label', t(k)); $(id).title = t(k); }
+    $('gps').setAttribute('aria-label', t(nav.watch != null ? 'gpsStop' : 'gps')); $('gps').title = t('gps'); $('voice').setAttribute('aria-label', t('voice')); $('resume').lastElementChild.textContent = t('resume');
     for (const id of ['wheelie', 'backflip', 'drift', 'gas']) $(id).lastElementChild.textContent = t(id);
     $('speed').lastElementChild.textContent = t('kmh'); $('rate').setAttribute('aria-label', t('speed')); $('credit').textContent = config.credit;
     $('legend').firstElementChild.textContent = t('legend'); $('legend').lastElementChild.replaceChildren(...uses.map(u => el('li', 'use ' + u, t(u === 'canteen' ? 'dining' : u))));
     const on = s.mode === 'nav';
-    $('top').hidden = $('panel').hidden = on; $('turn').hidden = $('ride').hidden = !on;
-    $('list').hidden = s.mode !== 'browse'; $('card').hidden = s.mode !== 'preview'; $('chips').hidden = s.mode !== 'browse';
-    if (s.mode === 'browse') paintList(); if (s.mode === 'preview') paintCard();
+    $('top').hidden = on; $('panel').hidden = on || s.mode === 'browse' && !s.finding; labels.all = on; $('turn').hidden = $('ride').hidden = !on;
+    $('list').hidden = s.mode !== 'browse'; $('card').hidden = s.mode !== 'preview';
+    paintList(); if (s.mode === 'preview') paintCard();
     paintTools(); paintRide(); layout();
   }
   // ---------- layout ----------
   // On a phone the panel at the bottom has three heights: low shows the map, mid shows both, tall is for reading and searching.
   let low = 0;
   const size = () => $('panel').dataset.size, wide = () => W >= 760 || W >= 560 && H <= 480, SIZES = ['low', 'mid', 'tall'], small = () => 122 + parseFloat(getComputedStyle($('panel')).paddingBottom);
-  function resize(to) { $('panel').dataset.size = to; $('panel').style.height = ''; body.dataset.size = to; $('back').hidden = to !== 'tall' || s.mode !== 'browse'; $('glass').style.display = $('back').hidden ? '' : 'none'; if (to === 'low') $('rows').scrollTop = 0; layout(); }
+  function resize(to) { $('panel').dataset.size = to; $('panel').style.height = ''; body.dataset.size = to; $('back').hidden = to !== 'tall' || s.mode !== 'browse' || !s.finding; $('glass').style.display = $('back').hidden ? '' : 'none'; if (to === 'low') $('rows').scrollTop = 0; layout(); }
   function layout() {
     W = innerWidth; H = innerHeight;
-    const nav = s.mode === 'nav', h = nav ? $('ride').offsetHeight : s.mode === 'browse' && !wide() ? { low: small(), mid: H * 0.45, tall: small() }[size()] : size() === 'tall' ? low : $('panel').offsetHeight;
+    const nav = s.mode === 'nav', none = $('panel').hidden, h = none && !nav ? 0 : nav ? $('ride').offsetHeight : s.mode === 'browse' && !wide() ? { low: small(), mid: H * 0.45, tall: small() }[size()] : size() === 'tall' ? low : $('panel').offsetHeight;
     low = wide() && !nav ? 24 : h + (wide() ? 14 : 0);
-    body.style.setProperty('--dock', low + 'px'); body.style.setProperty('--topdock', (nav ? $('turn').offsetHeight + 22 : s.mode === 'browse' ? 122 : 74) + 'px');
-    shift = { x: wide() && !nav && s.view === 'above' ? 190 : 0, y: s.view === 'drive' ? 40 : wide() ? 0 : Math.max(0, low / 2 - (nav ? 70 : 40)) };
+    body.style.setProperty('--dock', low + 'px'); body.style.setProperty('--topdock', (nav ? $('turn').offsetHeight + 22 : 74) + 'px');
+    shift = { x: wide() && !nav && !none && s.view === 'above' ? 190 : 0, y: s.view === 'drive' ? 40 : wide() ? 0 : Math.max(0, low / 2 - (nav ? 70 : 40)) };
     renderer.setPixelRatio(pixels()); renderer.setSize(W, H, false); camera.aspect = W / H; wake();
   }
   new ResizeObserver(layout).observe(body);
   // Drag the panel by its handle or heading, or tap the handle to open and close it.
   let pull = null;
-  const pullable = e => !wide() && s.mode !== 'nav' && !e.target.closest('#rows, .strip, .maps, .modes, .go, .x, .from button') && !(s.mode === 'preview' && size() === 'tall' && e.target.closest('.more'));
+  const pullable = e => !wide() && s.mode !== 'nav' && !e.target.closest('#rows, #areas, #answer, #basis button, .strip, .maps, .modes, .go, .x, .from button') && !(s.mode === 'preview' && size() === 'tall' && e.target.closest('.more'));
   $('panel').addEventListener('pointerdown', e => { if (e.isPrimary && pullable(e)) pull = { id: e.pointerId, y: e.clientY, at: e.clientY, h: $('panel').offsetHeight, t: e.timeStamp }; });
   addEventListener('pointermove', e => {
     if (!pull || e.pointerId !== pull.id) return;
     pull.at = e.clientY; const up = pull.y - e.clientY;
     if (Math.abs(up) > 6) pull.on = true;
-    if (pull.on && s.mode === 'browse') { $('panel').style.transition = 'none'; $('panel').style.height = clamp(pull.h + up, 120, H - 132) + 'px'; }
+    if (pull.on && s.mode === 'browse') { $('panel').style.transition = 'none'; $('panel').style.height = clamp(pull.h + up, 120, H - 80) + 'px'; }
   });
   const letGo = e => {
     if (!pull || e.pointerId !== pull.id) return;
@@ -573,20 +659,22 @@ async function start() {
     if (!p.on) return;
     p.done = true; ignoreClick = performance.now() + 60;
     if (s.mode === 'preview') return resize(up > 0 ? 'tall' : 'low');
-    const h = p.h + up, hs = [small(), H * 0.45, H - 132], now = SIZES.indexOf(size());
+    const h = p.h + up, hs = [small(), H * 0.45, H - 80], now = SIZES.indexOf(size());
     resize(SIZES[fast ? clamp(now + Math.sign(up), 0, 2) : hs.reduce((b, v, i) => Math.abs(v - h) < Math.abs(hs[b] - h) ? i : b, 0)]);
   };
   let ignoreClick = 0;
   addEventListener('pointerup', letGo); addEventListener('pointercancel', letGo);
   $('grip').onclick = () => { if (performance.now() > ignoreClick) resize(s.mode === 'preview' ? (size() === 'tall' ? 'low' : 'tall') : { low: 'mid', mid: 'tall', tall: 'low' }[size()]); };
-  $('search').oninput = () => { if (s.mode === 'browse') { $('rows').scrollTop = 0; paintList(); } };
-  $('search').onfocus = () => { s.cat = 'all'; labels.only = null; if (s.mode === 'preview') clear(); else paintList(); resize('tall'); };
+  $('search').oninput = () => { s.cat = 'all'; s.area = null; if (s.asked) { s.asked = null; assistant.stop(); } if (s.mode === 'browse') { s.finding = true; $('rows').scrollTop = 0; paint(); resize('tall'); } };
+  $('search').onfocus = () => { if (s.mode === 'preview') clear(); s.finding = true; paint(); resize('tall'); };
   // The phone keyboard can push the page up. Put it back once the keyboard closes.
   $('search').onblur = () => scrollTo(0, 0);
-  const leave = () => { $('search').value = ''; $('search').blur(); resize('low'); paint(); };
-  $('search').onkeydown = e => { if (e.key === 'Escape') leave(); if (e.key === 'Enter') $('rows').querySelector('.row')?.click(); };
+  function wipe() { $('search').value = ''; s.cat = 'all'; s.area = null; if (s.asked) { s.asked = null; assistant.stop(); } s.finding = false; labels.only = null; }
+  function leave() { wipe(); $('search').blur(); resize('low'); paint(); }
+  $('search').onkeydown = e => { if (e.isComposing) return; if (e.key === 'Escape') leave(); if (e.key === 'Enter') submit(); };
   $('back').onclick = leave;
-  $('lang').onclick = () => { setLang(lang === 'vi' ? 'en' : 'vi'); labels.refresh(); sign.key = null; paint(); };
+  $('wipe').onclick = () => { if (s.mode === 'preview') clear(); leave(); };
+  $('lang').onclick = () => { setLang(lang === 'vi' ? 'en' : 'vi'); labels.refresh(); sign.key = null; paint(); assistant.again(); };
   $('gps').onclick = toggleGps;
   $('whole').onclick = () => { setView('above'); follow(true, true); };
   $('centre').onclick = () => follow(true);

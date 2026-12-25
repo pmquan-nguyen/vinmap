@@ -7,7 +7,8 @@ A 3D street map of Ocean Park 1 (Gia Lâm, Hà Nội), including VinUniversity, 
 - **Navigation:** quickest road by motorbike or on foot, drawn as a blue line on the street, with turn directions, optional voice and automatic rerouting.
 - **Position:** live GPS, or a simulated ride for trying it at a desk. Hold a finger on the map to set a different start.
 - **Destination sign:** the chosen place carries a red sign with its name and distance in every view.
-- **Food finder:** ask in plain words ("quán phở gần VinUni còn mở") and get three shops with the reasons, hours, source and reliability. Works by keywords alone, and with AI once the server below is set up.
+- **One search box:** nothing covers the map until you search. Keywords ("phở", "San Hô") show the matching places, their pins and the areas they are in at once, on the phone itself. A question ("quán phở gần VinUni còn mở") goes to the AI when it is sent and gets three shops with the reasons, hours, source and reliability; without the server below it is read by keywords.
+- **Distances** are along the roads from where you are, the same length as the route, never a straight line.
 - Vietnamese and English, day and night.
 
 ## Run it
@@ -46,7 +47,8 @@ Then open http://localhost:8000. Browsers give a page the GPS position only on `
 | `js/rider.js`, `js/tilt.js`, `js/sound.js` | demo ride only: the bike and rider with three stunts, steering by turning the phone, and sounds made in code |
 | `js/find.js` | reads coordinates and map links typed in the search box |
 | `js/ask.js` | food finder without page code: reads a question by keywords, checks the AI's answer, removes positions, ranks the shops |
-| `js/assistant.js` | the finder's window and its text, the question before GPS, the privacy page, the report form |
+| `js/search.js` | keyword matching with and without accents, telling a question from keywords, which area a place is in |
+| `js/assistant.js` | the AI's answer in the search panel and its text, the question before GPS, the privacy page, the report form |
 | `server/worker.js` | the small server on Cloudflare: `/api/ask`, `/api/report` and `/api/status`, one file each in `server/` |
 | `js/hours.js` | reads opening hours and tells whether a shop is open now, in Vietnam time |
 | `js/gestures.js` | the camera over the map, and touch, mouse and wheel |

@@ -38,22 +38,28 @@ body { position: fixed; inset: 0; touch-action: none; -webkit-user-select: none;
 #searchbox:focus-within { outline: 2px solid var(--blue) } #searchbox svg { width: 23px; height: 23px; flex: none; color: var(--soft) }
 #back { width: 44px; margin: 0 -8px 0 -13px; display: grid; place-items: center }
 #search { flex: 1; border: 0; background: none; outline: 0; height: 100%; font-size: 17px } #search::placeholder { color: var(--soft) }
+#search::-webkit-search-cancel-button { display: none } #wipe { flex: none; width: 44px; display: grid; place-items: center } #searchbox #wipe svg { width: 19px; height: 19px }
 #lang { flex: none; width: 44px; border-radius: 22px; background: var(--tint); font-size: 14px; font-weight: 700 }
-#chips { display: flex; gap: 8px; overflow-x: auto; touch-action: pan-x; padding: 8px calc(12px + var(--r)) 10px calc(12px + var(--l)); scrollbar-width: none } #chips::-webkit-scrollbar { display: none }
-#chips button { flex: none; padding: 0 15px; min-height: 40px; border-radius: 20px; background: var(--paper); box-shadow: 0 1px 6px rgb(10 30 50 / .2); font-size: 14.5px; font-weight: 600 }
-#chips [aria-pressed=true] { background: var(--ink); color: var(--paper) }
 
 #panel { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; background: var(--paper); border-radius: 22px 22px 0 0; box-shadow: var(--shadow); padding: 0 calc(16px + var(--r)) calc(26px + var(--b)) calc(16px + var(--l)); display: flex; flex-direction: column; transition: height .24s ease-out; overflow: hidden }
-body[data-mode=browse] #panel { height: calc(148px + var(--b)) } body[data-mode=browse] #panel[data-size=mid] { height: 45% } body[data-mode=browse] #panel[data-size=tall] { height: calc(100% - 126px - var(--t)) }
+body[data-mode=browse] #panel { height: calc(148px + var(--b)) } body[data-mode=browse] #panel[data-size=mid] { height: 45% } body[data-mode=browse] #panel[data-size=tall] { height: calc(100% - 74px - var(--t)) }
 #grip { flex: none; align-self: stretch; min-height: 26px; display: grid; place-items: center } #grip::before { content: ""; width: 42px; height: 5px; border-radius: 3px; background: light-dark(#c3ccd4, #46586b) }
 #list { display: flex; flex-direction: column; min-height: 0; flex: 1 }
 h1 { font-size: 20px; font-weight: 700; margin: 0 0 8px; line-height: 1.2 }
-#rows { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; min-height: 0; margin: 0 -8px; } [data-size=low] #rows { overflow: hidden }
+#rows, #answer { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; min-height: 0; margin: 0 -8px; } [data-size=low] :is(#rows, #answer) { overflow: hidden } #answer { padding: 0 8px }
 .row { display: flex; width: 100%; gap: 12px; align-items: center; text-align: start; padding: 9px 8px; border-radius: 12px }
 .row:hover { background: var(--tint) }
 .row .ic { width: 38px; height: 38px; box-shadow: none } .row .ic.pic { width: 44px; height: 44px; background: light-dark(#f3eee6, #e9e4dc) } .row .ic svg { width: 21px; height: 21px } .row.other .ic { background: light-dark(#3c4c5b, #56687a) }
 .row div { flex: 1 } .row b { display: block; font-weight: 600; line-height: 1.3 } .row small { display: block; font-size: 13px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-.row em { font-style: normal; font-weight: 700; font-size: 15px; white-space: nowrap }
+.row em { flex: none; font-style: normal; font-size: 13px; color: var(--soft); white-space: nowrap; text-align: end } .row em b { font-weight: 700; font-size: 16px; color: var(--ink) }
+#list h1 { flex: none; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2 }
+#basis { flex: none; margin: -4px 0 6px; font-size: 13px; color: var(--soft) } .link { padding: 0; min-height: 32px; color: var(--bluetext); font-weight: 600; text-decoration: underline; text-underline-offset: 3px }
+/* The areas that have a match. */
+#areas { flex: none; display: flex; gap: 8px; overflow-x: auto; overscroll-behavior: contain; touch-action: pan-x; margin: 0 -16px 6px; padding: 2px 16px; scrollbar-width: none } #areas::-webkit-scrollbar { display: none }
+#areas button { flex: none; padding: 6px 14px; border-radius: 14px; background: var(--tint); text-align: start; font-size: 13px; line-height: 1.3; color: var(--soft) } #areas b { display: block; font-size: 15px; color: var(--ink) } #areas [aria-pressed=true], #areas [aria-pressed=true] b { background: var(--blue); color: #fff }
+/* Before typing: words to tap, then questions to try. */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 8px } .chips button { padding: 0 15px; border-radius: 22px; background: var(--tint); font-size: 15px; font-weight: 600 } #rows h2 { font-size: 17px; font-weight: 700; margin: 18px 8px 8px } #rows .tries { padding: 0 8px } #rows > .link { margin: 10px 8px }
+.askai { display: flex; width: 100%; gap: 12px; align-items: center; text-align: start; padding: 9px 12px; margin: 2px 0 6px; border-radius: 14px; background: light-dark(#e8f0ff, #1d3354) } .askai svg { flex: none; width: 26px; height: 26px; color: var(--bluetext) } .askai div { flex: 1 } .askai b { display: block; color: var(--bluetext); line-height: 1.3 } .askai small { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .askai:disabled { cursor: default } .askai:disabled b { opacity: .6 }
 .empty { color: var(--soft); margin: 10px 8px }
 
 body[data-mode=preview] #panel { max-height: 72% }
@@ -96,16 +102,16 @@ body[data-size=tall]:not([data-mode=nav]) #tools { visibility: hidden }
 #load progress { width: 240px; height: 8px; justify-self: center; accent-color: var(--blue) } #load p { margin: 0; max-width: 34ch }
 
 @media (min-width: 760px), (min-width: 560px) and (max-height: 480px) {
-  #top { right: auto; display: flex; align-items: start } #searchbox { flex: none; width: 368px; margin-right: 0 } #chips { padding: 7px 12px; max-width: calc(100vw - 400px) }
+  #top { right: auto } #searchbox { width: 368px; margin-right: 0 }
   #panel, body[data-mode=browse] #panel[data-size] { left: 12px; right: auto; bottom: auto; top: 76px; width: 368px; border-radius: 18px; padding-top: 16px; padding-bottom: 14px; height: auto; max-height: calc(100% - 106px) }
-  [data-size=low] #rows { overflow-y: auto } #panel:not([data-size=tall]) .more { display: block }
+  [data-size=low] :is(#rows, #answer) { overflow-y: auto } #panel:not([data-size=tall]) .more { display: block }
   body[data-size=tall]:not([data-mode=nav]) #tools { visibility: visible }
   #grip, #back { display: none } #glass { display: block !important }
   #turn { right: auto; width: 400px }
   #ride { left: 50%; right: auto; translate: -50% 0; bottom: 14px; border-radius: 20px; padding: 12px 16px; width: 460px }
   #credit { left: 14px }
 }
-@media (max-height: 480px) { #searchbox { width: 300px !important } #chips { max-width: calc(100vw - 330px) !important } #panel { width: 300px !important } .go button { min-height: 48px }  #turn b { font-size: 26px } #arrow { width: 44px; height: 44px } }
+@media (max-height: 480px) { #searchbox { width: 300px !important } #panel { width: 300px !important } .go button { min-height: 48px }  #turn b { font-size: 26px } #arrow { width: 44px; height: 44px } }
 @media (max-width: 380px) { #ride { gap: 9px } #ride b, #eta b { font-size: 19px } #end { padding: 0 12px } }
 
 /* Campus buildings: the dot matches the colour of the roof. */
@@ -144,22 +150,17 @@ body.play #tools { bottom: calc(var(--dock, 0px) + 130px) }
 .hours { margin: 3px 0 0; font-size: 15px; color: var(--soft) } .hours b { font-weight: 700 } .hours.open b, small.hours.open { color: light-dark(#0b7a3e, #6fdc9c) !important } .hours.soon b, small.hours.soon { color: light-dark(#9a5b00, #ffc566) !important } .hours.closed b, small.hours.closed { color: var(--redtext) !important }
 .week { padding-top: 2px } #card .week dt { width: 142px } .week + .tip { margin: 4px 0 12px } .week dd { white-space: pre-line } #card .week .today { font-weight: 700 } #card .week .today dt { color: var(--ink) }
 
-/* The food finder and the other small windows. The question box is at the top, where the phone keyboard can't cover it. */
-#helper { position: absolute; z-index: 1; left: calc(12px + var(--l)); bottom: calc(var(--dock, 0px) + 14px); height: 50px; border-radius: 25px; padding: 0 18px 0 13px; background: var(--ink); color: var(--paper); box-shadow: var(--shadow); display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; transition: bottom .24s ease-out } #helper svg { width: 23px; height: 23px }
-body[data-size=tall] #helper, body:not([data-mode=browse]) #helper { display: none }
+/* The AI's answer in the search panel, and the small windows. */
 .sheet { position: fixed; inset: auto 0 0; width: 100%; max-width: none; max-height: calc(100% - 30px - var(--t)); margin: 0; border: 0; padding: 0; background: var(--paper); color: var(--ink); border-radius: 22px 22px 0 0; box-shadow: var(--shadow); touch-action: pan-y; overflow: hidden; flex-direction: column } .sheet[open] { display: flex } .sheet::backdrop { background: rgb(10 20 35 / .45) }
-#finder { height: calc(100% - 30px - var(--t)) }
 .sheet header { flex: none; display: flex; align-items: center; gap: 8px; padding: 14px calc(12px + var(--r)) 6px calc(18px + var(--l)) } .sheet header h1 { flex: 1; margin: 0 }
 .sheet .x { flex: none; width: 44px; border-radius: 50%; background: var(--tint); display: grid; place-items: center } .sheet .x svg { width: 18px }
 .sheet .body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 4px calc(18px + var(--r)) calc(24px + var(--b)) calc(18px + var(--l)) } .sheet p { margin: 6px 0 } .sheet h2 { font-size: 17px; font-weight: 700; margin: 0; line-height: 1.3 } #privacy h2 { margin-top: 18px }
-#finder form { display: flex; gap: 8px } #finder input { flex: 1; height: 52px; border-radius: 26px; border: 2px solid var(--line); background: var(--tint); padding: 0 18px; font-size: 17px; outline-offset: 0 }
-.sheet .main { background: var(--blue); color: #fff } .sheet .alt { background: var(--tint) } #finder form button, .sheet .main, .sheet .alt { border-radius: 26px; min-height: 48px; padding: 0 20px; font-weight: 700 } #finder form button { background: var(--blue); color: #fff } .sheet button:disabled, .sheet input:disabled { opacity: .5; cursor: default }
-.sheet .link { padding: 0; min-height: 32px; color: var(--bluetext); font-weight: 600; text-decoration: underline; text-underline-offset: 3px } .about, .src { font-size: 14px; color: var(--soft) }
-.say { padding: 9px 12px; border-radius: 10px; background: var(--tint); font-size: 15px } .warn { padding: 9px 12px; border-radius: 10px; background: light-dark(#fff3c9, #453a14); font-weight: 600; font-size: 15px } .say:empty { display: none } .moving { display: none } .locked .moving { display: block }
+:is(.sheet, #answer) .main { background: var(--blue); color: #fff } :is(.sheet, #answer) .alt { background: var(--tint) } :is(.sheet, #answer) :is(.main, .alt) { border-radius: 26px; min-height: 48px; padding: 0 20px; font-weight: 700 } .sheet button:disabled, .sheet input:disabled { opacity: .5; cursor: default }
+#answer p { margin: 6px 0 } #answer h2 { font-size: 17px; font-weight: 700; margin: 0; line-height: 1.3 } #answer .row { padding-left: 0 } .about, .src { font-size: 14px; color: var(--soft) }
+.say { padding: 9px 12px; border-radius: 10px; background: var(--tint); font-size: 15px } .warn { padding: 9px 12px; border-radius: 10px; background: light-dark(#fff3c9, #453a14); font-weight: 600; font-size: 15px } .say:empty { display: none }
 .tries { display: grid; gap: 8px; justify-items: start } .tries button { border-radius: 22px; background: var(--tint); padding: 8px 16px; text-align: start; font-weight: 600 } .wait { color: var(--soft) }
 .cards article { padding: 14px 0; border-bottom: 1px solid var(--line) } .cards .top { display: flex; gap: 12px; align-items: center } .cards .top > div { flex: 1 } .cards small { font-size: 14px; color: var(--soft) } .cards .ic { width: 44px; height: 44px; box-shadow: none } .cards .ic.pic { background: light-dark(#f3eee6, #e9e4dc) }
 .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px } .more3 { width: 100%; margin-top: 8px; color: var(--bluetext); font-weight: 700; min-height: 48px }
 #report form { display: grid; gap: 4px } #report .pick { display: flex; align-items: center; gap: 12px; min-height: 46px } #report .pick input { width: 22px; height: 22px; accent-color: var(--blue); margin: 0 } #report textarea { display: block; width: 100%; margin-top: 4px; font: inherit; color: inherit; background: var(--tint); border: 2px solid var(--line); border-radius: 12px; padding: 10px 12px; resize: vertical; -webkit-user-select: text; user-select: text }
 #card .wrong { color: var(--bluetext); font-weight: 600; font-size: 15px; padding: 0 }
-@media (min-width: 760px), (min-width: 560px) and (max-height: 480px) { .sheet { inset: 12px auto 12px 12px; width: 420px; max-height: none; height: fit-content; border-radius: 18px } #finder { height: calc(100% - 24px) } #helper { left: 394px } }
-@media (min-width: 560px) and (max-height: 480px) { #helper { left: 326px } }
+@media (min-width: 760px), (min-width: 560px) and (max-height: 480px) { .sheet { inset: 12px auto 12px 12px; width: 420px; max-height: none; height: fit-content; border-radius: 18px } }
