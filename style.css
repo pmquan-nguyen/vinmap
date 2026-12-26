@@ -31,6 +31,7 @@ body { position: fixed; inset: 0; touch-action: none; -webkit-user-select: none;
 .ic.pic { background: #fff; box-shadow: 0 0 0 2.5px var(--red), 0 1px 4px 2px #0003 } .ic.pic img { width: 82%; height: 82%; display: block; pointer-events: none }
 /* A pin: the tip under the circle touches the street where the place is. The finger gets a little more room than the eye. */
 .lb .ic { width: 36px; height: 36px; position: relative } .lb .ic::after { content: ""; position: absolute; left: 13px; top: 35px; border: 5px solid transparent; border-top: 9px solid var(--red); filter: drop-shadow(0 1px 0 #fff) }
+.names .lb.place .ic { display: none } .names .lb.place { font-size: 14px; font-weight: 700 } .names .lb.place[data-on]::before { inset: -10px -6px } .names .lb.place .tag { width: 100%; text-align: center }
 .lb.place::before { content: ""; position: absolute; inset: -7px -5px -9px -7px }
 
 #top { position: absolute; z-index: 3; top: calc(10px + var(--t)); left: 0; right: 0; pointer-events: none } #top > * { pointer-events: auto }

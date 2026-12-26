@@ -741,7 +741,7 @@ async function start() {
   // Coming back from a visit opens the same place again.
   const back = map.places.find(p => '#' + encodeURIComponent(p.id) === location.hash); if (back) choose(back);
   // Test access to the app's insides, on a developer's own machine only.
-  if (['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('test')) window.app = { regions, frame, nav, s, map, choose, setView, launch, finish, world, camera, router, flyTo, renderer, view, rider, sound, tilt, compass, marker, stunt };
+  if (['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('test')) window.app = { labels, regions, frame, nav, s, map, choose, setView, launch, finish, world, camera, router, flyTo, renderer, view, rider, sound, tilt, compass, marker, stunt };
   else renderer.setAnimationLoop(n => frame(n));
   frame(performance.now(), true);
   $('load').remove();
